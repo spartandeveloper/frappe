@@ -794,21 +794,11 @@ class Meta(Document):
 						group.get("items").append(doctype)
 					link.added = True
 
-					# Add fieldname to transaction group for external links
-					if not link.is_child_table:
-						if "fieldnames" not in group:
-							group["fieldnames"] = {}
-						group["fieldnames"][link.link_doctype] = link.link_fieldname
-
 			if not link.added:
 				# group not found, make a new group
-				new_group = dict(label=link.group, items=[link.parent_doctype or link.link_doctype])
-
-				# Add fieldname to new transaction group for external links
-				if not link.is_child_table:
-					new_group["fieldnames"] = {link.link_doctype: link.link_fieldname}
-
-				data.transactions.append(new_group)
+				data.transactions.append(
+					dict(label=link.group, items=[link.parent_doctype or link.link_doctype])
+				)
 
 			if not data.fieldname and link.link_fieldname:
 				data.fieldname = link.link_fieldname
@@ -929,10 +919,11 @@ def get_field_precision(df, doc=None, currency=None):
 
 def get_precision_from_currency_format(currency: str) -> int:
 	"""Get precision from currency format string if applicable."""
+	from frappe.locale import get_number_format
 	from frappe.utils.number_format import NumberFormat
 
 	use_format_from_currency = frappe.get_system_settings("use_number_format_from_currency")
-	number_format = NumberFormat.from_string(frappe.db.get_default("number_format"))
+	number_format = get_number_format()
 	if use_format_from_currency:
 		currency_format = frappe.db.get_value("Currency", currency, "number_format", cache=True)
 		number_format = NumberFormat.from_string(currency_format) if currency_format else number_format

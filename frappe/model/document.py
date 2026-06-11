@@ -9,9 +9,9 @@ import time
 import warnings
 from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
-from functools import cached_property, wraps
+from functools import wraps
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, ClassVar, Literal, Optional, Self, TypeAlias, Union, overload, override
+from typing import TYPE_CHECKING, Any, Literal, Optional, Self, TypeAlias, Union, overload, override
 
 from werkzeug.exceptions import NotFound
 
@@ -175,164 +175,6 @@ def get_lazy_doc(
 	raise ImportError(doctype)
 
 
-def get_docs(
-	doctype: str,
-	filters: dict | None = None,
-	*,
-	chunk_size: int = 1000,
-	limit: int | None = None,
-	limit_start: int = 0,
-	order_by: str = "creation asc",
-	as_iterator: bool = False,
-	for_update: bool = False,
-	distinct: bool = False,
-) -> list["Document"] | Generator["Document"]:
-	"""Fetch fully instantiated Document objects from the database.
-
-	Returns a list of Documents by default. Pass `as_iterator=True` to get
-	a chunked generator that yields a list of Documents per chunk to reduce memory usage.
-
-	:param doctype: DocType of the records to fetch.
-	:param filters: Dict or list of filters to apply.
-	:param chunk_size: Number of records to fetch in each chunk if using `as_iterator`.
-	:param limit: Maximum total number of records to fetch.
-	:param limit_start: Start results at record #. Default 0.
-	:param order_by: Order By string, e.g. `creation desc`.
-	:param as_iterator: If True, returns a iterator yielding Documents.
-	:param for_update: If True, locks the fetched rows for update.
-	:param distinct: If True, return distinct rows.
-
-
-	Note: Chunk size controls memory usage vs # of queries tradeoff. Using chunk size larger than
-	10,000 is not advisable.
-	"""
-	if is_virtual_doctype(doctype):
-		frappe.throw(_("Virtual DocType {0} cannot be fetched in bulk.").format(doctype))
-
-	meta = frappe.get_meta(doctype)
-
-	if meta.issingle:
-		frappe.throw(_("Single DocType {0} cannot be fetched in bulk.").format(doctype))
-
-	if limit_start and limit is None:
-		frappe.throw(_("limit cannot be None when limit_start is used"))
-
-	if not order_by:
-		# Sort order is mandatory for iterator logic
-		order_by = "name asc"
-
-	child_tables = [
-		(df.fieldname, df.options) for df in meta.get_table_fields() if not is_virtual_doctype(df.options)
-	]
-	controller = get_controller(doctype)
-	for_update = for_update and frappe.db.db_type != "sqlite"
-
-	iterator = _get_docs_generator(
-		doctype,
-		controller,
-		child_tables,
-		filters=filters,
-		chunk_size=chunk_size,
-		limit_start=limit_start,
-		order_by=order_by,
-		for_update=for_update,
-		distinct=distinct,
-	)
-
-	iterator = itertools.islice(iterator, limit)
-
-	if as_iterator:
-		return iterator
-	return list(iterator)
-
-
-def _get_docs_generator(
-	doctype,
-	controller,
-	child_tables,
-	*,
-	filters,
-	chunk_size,
-	limit_start,
-	order_by,
-	for_update,
-	distinct,
-) -> Generator["Document"]:
-	offset = limit_start
-
-	while True:
-		chunk_data = _fetch_rows(
-			doctype,
-			filters=filters,
-			order_by=order_by,
-			limit=chunk_size,
-			offset=offset,
-			for_update=for_update,
-			child_tables=child_tables,
-			distinct=distinct,
-		)
-		if not chunk_data:
-			break
-		yield from _build_document_objects(controller, chunk_data, for_update)
-		offset += chunk_size
-
-
-def _fetch_rows(doctype, *, filters, order_by, limit, offset, for_update, child_tables, distinct=False):
-	kwargs = {}
-	if limit is not None:
-		kwargs["limit"] = limit
-	if offset:
-		kwargs["offset"] = offset
-
-	data = frappe.qb.get_query(
-		table=doctype,
-		filters=filters or {},
-		fields=["*"],
-		order_by=order_by,
-		for_update=for_update,
-		distinct=distinct,
-		**kwargs,
-	).run(as_dict=True)
-
-	if not data:
-		return []
-
-	for row in data:
-		row["doctype"] = doctype
-
-	fetched_docs_by_name = {row.name: row for row in data}
-	parent_names = list(fetched_docs_by_name.keys())
-
-	for fieldname, child_doctype in child_tables:
-		child_table_data = frappe.qb.get_query(
-			table=child_doctype,
-			filters={"parent": ("in", parent_names), "parenttype": doctype, "parentfield": fieldname},
-			fields=["*"],
-			order_by="idx asc",
-			for_update=for_update,
-		).run(as_dict=True)
-
-		for child in child_table_data:
-			child["doctype"] = child_doctype
-
-		for parent_doc in fetched_docs_by_name.values():
-			parent_doc[fieldname] = []
-
-		for child in child_table_data:
-			if child.parent in fetched_docs_by_name:
-				fetched_docs_by_name[child.parent][fieldname].append(child)
-
-	return list(fetched_docs_by_name.values())
-
-
-def _build_document_objects(controller, data: list, for_update: bool):
-	for row in data:
-		doc = controller(row)
-		if for_update:
-			doc.flags.for_update = True
-		yield doc
-
-
 def get_doc_permission_check(doc: "Document", check_permission: str | bool | None = None) -> "Document":
 	"""
 	Checks permissions for the given document, if specified.
@@ -349,101 +191,8 @@ def get_doc_permission_check(doc: "Document", check_permission: str | bool | Non
 	return doc
 
 
-class DocsCollection[T]:
-	"""APIs to manage collections of documents."""
-
-	__slots__ = ("_owner_cls",)
-
-	def __set_name__(self, owner: type, name: str) -> None:
-		self._owner_cls = owner
-
-	def __get__(self, instance, owner: type | None = None) -> "DocsCollection[T]":
-		if instance is not None:
-			raise AttributeError(
-				f"`docs` isn't accessible via {type(instance).__name__} instances; use the class instead."
-			)
-		# Bind the actual accessing class so subclasses report their own doctype.
-		bound = DocsCollection.__new__(DocsCollection)
-		bound._owner_cls = owner or self._owner_cls
-		return bound
-
-	@property
-	def _doctype(self) -> str:
-		doctype = getattr(self._owner_cls, "_DOCTYPE_NAME", None)
-		if not doctype:
-			raise AttributeError(
-				f"{self._owner_cls.__name__} does not define `_DOCTYPE_NAME`; "
-				"controller class must declare its DocType name to use `docs`."
-			)
-		return doctype
-
-	def get(
-		self,
-		name: str | int | None = None,
-		*,
-		cached: bool = False,
-		lazy: bool = False,
-		for_update: bool = False,
-		check_permission: str | bool | None = None,  # TODO: Default to true?
-	) -> T:
-		"""Fetch a single document of this DocType by name (or filter dict)."""
-		if cached and lazy:
-			raise ValueError("`cached` and `lazy` are mutually exclusive")
-
-		if not isinstance(name, str | int | None):
-			raise ValueError("`name` has to be a string or integer or None.")
-
-		if lazy:
-			return get_lazy_doc(self._doctype, name, for_update=for_update, check_permission=check_permission)
-		if cached:
-			return get_cached_doc(self._doctype, name)
-		return get_doc(self._doctype, name, for_update=for_update, check_permission=check_permission)
-
-	def last(
-		self,
-		filters: FilterSignature | None = None,
-		order_by: str = "creation desc",
-		*,
-		for_update: bool = False,
-	) -> T:
-		"""Return the most recently created document, optionally filtered."""
-		return get_last_doc(self._doctype, filters=filters, order_by=order_by, for_update=for_update)
-
-	def filter(
-		self,
-		filters: dict | None = None,
-		*,
-		chunk_size: int = 1000,
-		limit: int | None = None,
-		limit_start: int = 0,
-		order_by: str = "creation asc",
-		as_iterator: bool = False,
-		for_update: bool = False,
-		distinct: bool = False,
-	) -> list[T] | Generator[T]:
-		"""Return all documents matching `filters`."""
-		return get_docs(
-			self._doctype,
-			filters=filters,
-			chunk_size=chunk_size,
-			limit=limit,
-			limit_start=limit_start,
-			order_by=order_by,
-			as_iterator=as_iterator,
-			for_update=for_update,
-			distinct=distinct,
-		)
-
-	def new(self, **kwargs) -> T:
-		"""Create a new (unsaved) document with the given field values."""
-		return new_doc(self._doctype, **kwargs)
-
-
 class Document(BaseDocument):
 	"""All controllers inherit from `Document`."""
-
-	_DOCTYPE_NAME: ClassVar[str | None] = None
-	docs: "DocsCollection[Self]" = DocsCollection()
 
 	doctype: DF.Data
 	name: DF.Data | None
@@ -556,6 +305,9 @@ class Document(BaseDocument):
 		# sometimes __setup__ can depend on child values, hence calling again at the end
 		if hasattr(self, "__setup__"):
 			self.__setup__()
+
+		if not is_doctype:
+			self.mask_fields()
 
 		return self
 
@@ -808,7 +560,6 @@ class Document(BaseDocument):
 
 		self.check_if_locked()
 		self._set_defaults()
-		self._restore_masked_fields_from_db()
 		self.check_permission("write", "save")
 
 		self.set_user_and_timestamp()
@@ -866,8 +617,7 @@ class Document(BaseDocument):
 					"file_name": attach_item.file_name,
 					"attached_to_name": self.name,
 					"attached_to_doctype": self.doctype,
-					"attached_to_field": attach_item.attached_to_field,
-					"folder": attach_item.folder or "Home/Attachments",
+					"folder": "Home/Attachments",
 					"is_private": attach_item.is_private,
 				}
 			)
@@ -1184,7 +934,7 @@ class Document(BaseDocument):
 		return same
 
 	def apply_fieldlevel_read_permissions(self):
-		"""Remove values the user is not allowed to read, and mask fields per mask permissions."""
+		"""Remove values the user is not allowed to read."""
 		if frappe.session.user == "Administrator":
 			return
 
@@ -1193,7 +943,6 @@ class Document(BaseDocument):
 			all_fields += frappe.get_meta(table_field.options).fields or []
 
 		if all(df.permlevel == 0 for df in all_fields):
-			self.mask_fields()
 			return
 
 		has_access_to = self.get_permlevel_access("read")
@@ -1213,25 +962,6 @@ class Document(BaseDocument):
 						if hasattr(child, df.fieldname):
 							delattr(child, df.fieldname)
 
-		self.mask_fields()
-
-	def _restore_masked_fields_from_db(self):
-		"""Restore masked field values from DB so that link-field user-permission checks
-		are not tripped by the XXXXXXXX placeholder sent from the client."""
-		if frappe.flags.in_install or frappe.session.user == "Administrator" or self.is_new():
-			return
-
-		mask_fields = self.meta.get_masked_fields()
-		if not mask_fields:
-			return
-
-		# frappe.db.get_value() goes through the query builder which re-masks results for
-		# non-admin users, returning XXXXXXXX. frappe.get_doc() uses load_from_db() which
-		# queries the DB directly and always returns the actual stored value.
-		db_doc = frappe.get_doc(self.doctype, self.name)
-		for df in mask_fields:
-			self.set(df.fieldname, db_doc.get(df.fieldname))
-
 	def validate_higher_perm_levels(self):
 		"""If the user does not have permissions at permlevel > 0, then reset the values to original / default"""
 		if self.flags.ignore_permissions or frappe.flags.in_install:
@@ -1243,8 +973,10 @@ class Document(BaseDocument):
 		has_access_to = self.get_permlevel_access()
 		high_permlevel_fields = self.meta.get_high_permlevel_fields()
 
-		if high_permlevel_fields:
-			self.reset_values_if_no_permlevel_access(has_access_to, high_permlevel_fields)
+		mask_fields = self.meta.get_masked_fields()
+
+		if high_permlevel_fields or mask_fields:
+			self.reset_values_if_no_permlevel_access(has_access_to, high_permlevel_fields, mask_fields)
 
 		# If new record then don't reset the values for child table
 		if self.is_new():
@@ -1330,7 +1062,7 @@ class Document(BaseDocument):
 		if not self.meta.issingle and self._action != "discard":
 			self.check_docstatus_transition(previous.docstatus)
 
-	def check_docstatus_transition(self, from_docstatus):
+	def check_docstatus_transition(self, to_docstatus):
 		"""Ensures valid `docstatus` transition.
 		Valid transitions are (number in brackets is `docstatus`):
 
@@ -1340,43 +1072,34 @@ class Document(BaseDocument):
 		- Submit (1) > Cancel (2)
 
 		"""
-		if self.flags.skip_docstatus_validation:
-			return
-
-		to_docstatus = self.docstatus
-		if from_docstatus == DocStatus.DRAFT:
-			if to_docstatus.is_draft():
+		if to_docstatus == DocStatus.DRAFT:
+			if self.docstatus.is_draft():
 				self._action = "save"
-			elif to_docstatus.is_submitted():
-				if not getattr(self.meta, "is_submittable", False):
-					frappe.throw(
-						_("Cannot change docstatus of non submittable doctype {0}").format(self.doctype),
-						frappe.DocstatusTransitionError,
-					)
+			elif self.docstatus.is_submitted():
 				self._action = "submit"
 				self.check_permission("submit")
-			elif to_docstatus.is_cancelled():
+			elif self.docstatus.is_cancelled():
 				raise frappe.DocstatusTransitionError(
 					_("Cannot change docstatus from 0 (Draft) to 2 (Cancelled)")
 				)
 			else:
-				raise frappe.ValidationError(_("Invalid docstatus"), to_docstatus)
+				raise frappe.ValidationError(_("Invalid docstatus"), self.docstatus)
 
-		elif from_docstatus == DocStatus.SUBMITTED:
-			if to_docstatus.is_submitted():
+		elif to_docstatus == DocStatus.SUBMITTED:
+			if self.docstatus.is_submitted():
 				self._action = "update_after_submit"
 				self.check_permission("submit")
-			elif to_docstatus.is_cancelled():
+			elif self.docstatus.is_cancelled():
 				self._action = "cancel"
 				self.check_permission("cancel")
-			elif to_docstatus.is_draft():
+			elif self.docstatus.is_draft():
 				raise frappe.DocstatusTransitionError(
 					_("Cannot change docstatus from 1 (Submitted) to 0 (Draft)")
 				)
 			else:
-				raise frappe.ValidationError(_("Invalid docstatus"), to_docstatus)
+				raise frappe.ValidationError(_("Invalid docstatus"), self.docstatus)
 
-		elif from_docstatus == DocStatus.CANCELLED:
+		elif to_docstatus == DocStatus.CANCELLED:
 			raise frappe.ValidationError(_("Cannot edit cancelled document"))
 
 	def set_parent_in_children(self):
@@ -1428,144 +1151,14 @@ class Document(BaseDocument):
 			)
 		)
 
-	def _prefetch_link_values(self):
-		"""Pre-fetch all link values including fetch_from fields for bulk validation.
-
-		This optimization collects all Link/Dynamic Link values from the doc tree,
-		then bulk-fetches them by doctype to eliminate N+1 queries.
-		"""
-		if self.flags.ignore_links or self._action == "cancel":
-			return
-
-		from collections import defaultdict
-
-		def _chunk(iterable, size):
-			"""Split iterable into chunks of given size."""
-			lst = list(iterable)
-			for i in range(0, len(lst), size):
-				yield lst[i : i + size]
-
-		self._link_value_cache = {}
-		docs_to_validate = [self, *self.get_all_children()]
-
-		# Collect: {doctype: {'names': set(), 'fields': set()}}
-		prefetch_map = defaultdict(lambda: {"names": set(), "fields": {"name"}})
-
-		for doc in docs_to_validate:
-			is_submittable = self.meta.is_submittable
-			link_fields = doc.meta.get_link_fields() + doc.meta.get(
-				"fields", {"fieldtype": ("=", "Dynamic Link")}
-			)
-
-			for df in link_fields:
-				docname = doc.get(df.fieldname)
-				if not docname:
-					continue
-
-				# Skip invalid docname types - let get_invalid_links handle the assertion
-				if not isinstance(docname, str | int):
-					continue
-
-				# Resolve target doctype
-				if df.fieldtype == "Link":
-					doctype = df.options
-					if not doctype:
-						continue
-				else:  # Dynamic Link
-					doctype = doc.get(df.options)
-					if not doctype:
-						continue
-
-				prefetch_map[doctype]["names"].add(docname)
-
-				# Collect fetch_from fields - fetch ALL, let base_document handle fetch_if_empty
-				for fetch_df in doc.meta.get_fields_to_fetch(df.fieldname):
-					if fetch_df.get("fetch_from"):
-						source_field = fetch_df.fetch_from.split(".")[-1]
-						prefetch_map[doctype]["fields"].add(source_field)
-
-				# Add docstatus if needed
-				target_meta = frappe.get_meta(doctype)
-				if is_submittable and target_meta.is_submittable:
-					prefetch_map[doctype]["fields"].add("docstatus")
-
-		# Bulk fetch with chunking
-		for doctype, data in prefetch_map.items():
-			meta = frappe.get_meta(doctype)
-			names = list(data["names"])
-			fields = sorted(data["fields"])  # Sorted for deterministic cache key matching
-
-			# Skip if no names to fetch for this doctype
-			if not names:
-				continue
-
-			if meta.get("is_virtual"):
-				# Virtual doctypes: fetch individually
-				for name in names:
-					try:
-						values = frappe.get_doc(doctype, name).as_dict()
-					except frappe.DoesNotExistError:
-						values = None
-					self._link_value_cache.setdefault(doctype, {})[name] = values
-
-			elif getattr(meta, "issingle", 0):
-				# Single doctypes
-				values = frappe.db.get_singles_dict(doctype)
-				values["name"] = doctype
-				for name in names:
-					self._link_value_cache.setdefault(doctype, {})[name] = frappe._dict(values)
-
-			else:
-				# Regular doctypes: bulk fetch with chunking
-				result_dict = {}
-				field_tuple = tuple(fields)
-
-				for name_chunk in _chunk(names, 1000):
-					results = frappe.db.get_all(
-						doctype,
-						filters={"name": ("in", name_chunk)},
-						fields=fields,
-					)
-					for row in results:
-						result_dict[row.name] = row
-						# Link fields may carry "123" (text) while autoincrement doctypes return 123 (int);
-						# adding str(name) avoids false cache misses that surface as invalid-link errors.
-						result_dict[str(row.name)] = row
-						# Case-insensitive key for MariaDB compatibility (strings only)
-						if frappe.db.db_type == "mariadb" and isinstance(row.name, str):
-							result_dict[row.name.casefold()] = row
-
-				# Store results in both caches
-				for name in names:
-					if frappe.db.db_type == "mariadb" and isinstance(name, str):
-						cached_value = (
-							result_dict.get(name)
-							or result_dict.get(str(name))
-							or result_dict.get(name.casefold())
-						)
-					else:
-						cached_value = result_dict.get(name) or result_dict.get(str(name))
-
-					# Store in local document cache
-					self._link_value_cache.setdefault(doctype, {})[name] = cached_value
-
-					# Also populate global db.value_cache for cross-document caching
-					# Only for string names (matching get_values behavior at line 632)
-					if cached_value is not None and isinstance(name, str):
-						frappe.db.value_cache[doctype][name][field_tuple] = [cached_value]
-
 	def _validate_links(self):
 		if self.flags.ignore_links or self._action == "cancel":
 			return
 
-		# Pre-fetch all link values in bulk
-		self._prefetch_link_values()
-		link_cache = getattr(self, "_link_value_cache", None)
-
-		invalid_links, cancelled_links = self.get_invalid_links(link_value_cache=link_cache)
+		invalid_links, cancelled_links = self.get_invalid_links()
 
 		for d in self.get_all_children():
-			result = d.get_invalid_links(is_submittable=self.meta.is_submittable, link_value_cache=link_cache)
+			result = d.get_invalid_links(is_submittable=self.meta.is_submittable)
 			invalid_links.extend(result[0])
 			cancelled_links.extend(result[1])
 
@@ -1723,7 +1316,7 @@ class Document(BaseDocument):
 		self.run_method("on_discard")
 
 	@frappe.whitelist()
-	def rename(self, name: str | int, merge: bool = False, force: bool = False, validate_rename: bool = True):
+	def rename(self, name: str | int, merge=False, force=False, validate_rename=True):
 		"""Rename the document to `name`. This transforms the current object."""
 		return self._rename(name=name, merge=merge, force=force, validate_rename=validate_rename)
 
@@ -2092,10 +1685,10 @@ class Document(BaseDocument):
 	@frappe.whitelist()
 	def add_comment(
 		self,
-		comment_type: str = "Comment",
-		text: str | None = None,
-		comment_email: str | None = None,
-		comment_by: str | None = None,
+		comment_type="Comment",
+		text=None,
+		comment_email=None,
+		comment_by=None,
 	):
 		"""Add a comment to this document.
 

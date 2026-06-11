@@ -10,8 +10,6 @@ from frappe.modules.export_file import export_to_files
 
 
 class FormTour(Document):
-	_DOCTYPE_NAME = "Form Tour"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -91,7 +89,7 @@ def reset_tour(tour_name: str):
 
 
 @frappe.whitelist()
-def update_user_status(value: str, step: str):
+def update_user_status(value, step):
 	from frappe.utils.telemetry import capture
 
 	step = frappe.parse_json(step)

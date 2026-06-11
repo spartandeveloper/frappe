@@ -4,17 +4,19 @@
 			.result {
 				min-width: 100%;
 				width: auto;
-				display: table;
-
 				.list-row-container {
 					width: fit-content;
 					min-width: 100%;
 				}
-
+				.list-row-container:first-child {
+					position: sticky;
+					top: 0;
+					z-index: 2;
+				}
 				.list-row-container {
 					.level-left {
 						.list-row-col {
-							min-width: 50px;
+							min-width: 150px;
 							max-width: 400px;
 						}
 					}
@@ -92,9 +94,6 @@
 
 	&:first-child {
 		padding: 0;
-		position: sticky;
-		top: 0;
-		z-index: 2;
 	}
 
 	&:hover {
@@ -108,20 +107,17 @@
 
 .frappe-list {
 	margin: 0 var(--margin-md);
-
 	.result.has-assign-to {
 		.list-row .level-right {
 			flex: 0 0 180px;
 			width: 180px;
 		}
-
 		&.assign-to-length-1 {
 			.list-row .level-right {
 				flex: 0 0 165px;
 				width: 165px;
 			}
 		}
-
 		&.assign-to-length-3 {
 			.list-row .level-right {
 				flex: 0 0 200px;
@@ -156,7 +152,6 @@
 		min-width: 80%;
 		padding: var(--padding-xs) 0;
 	}
-
 	.level-right {
 		position: sticky;
 		right: 0;
@@ -225,54 +220,6 @@
 	cursor: default;
 }
 
-.list-col-resize-handle {
-	position: absolute;
-	right: -8px;
-	top: 0;
-	bottom: 0;
-	width: 16px;
-	cursor: col-resize;
-	user-select: none;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-
-	&::before {
-		content: "";
-		width: 2px;
-		height: 14px; // fixed px — same on every column regardless of column height
-		border-radius: 2px;
-		background-color: var(--gray-500);
-		// Always show a faint resting separator so users can discover resize
-		opacity: 0.25;
-		transition: opacity 0.15s, background-color 0.15s, width 0.15s, height 0.15s;
-	}
-
-	&:hover::before {
-		background-color: var(--primary);
-		width: 3px;
-		height: 20px;
-		opacity: 1 !important;
-	}
-}
-
-// Darken & grow all separators when cursor enters the header row
-.list-row-head:hover .list-col-resize-handle::before {
-	background-color: var(--gray-600);
-	width: 3px;
-	height: 18px;
-	opacity: 0.7;
-}
-
-body.list-col-resizing {
-	cursor: col-resize !important;
-	user-select: none;
-
-	* {
-		cursor: col-resize !important;
-	}
-}
-
 .list-row-head {
 	@extend .list-row;
 	cursor: default;
@@ -281,16 +228,6 @@ body.list-col-resizing {
 	height: var(--list-row-height);
 	padding-inline: var(--padding-sm);
 
-	.list-row-col {
-		position: relative;
-	}
-
-	// Right-aligned columns have text flush against the right edge where the
-	// resize handle sits — add breathing room so they don't look glued together
-	.list-row-col.text-right > span {
-		padding-right: 14px;
-	}
-
 	.list-subject {
 		font-weight: normal;
 	}
@@ -298,17 +235,14 @@ body.list-col-resizing {
 	.checkbox-actions {
 		display: none;
 	}
-
 	.level-right {
 		background-color: var(--subtle-fg);
 		height: var(--list-row-height);
 		border-left: none;
-
 		&:hover {
 			background-color: var(--subtle-fg);
 		}
 	}
-
 	&:hover .level-right {
 		background-color: var(--subtle-fg);
 	}
@@ -335,6 +269,7 @@ body.list-col-resizing {
 $level-margin-right: 8px;
 
 .list-subject {
+	flex: 2;
 	justify-content: start;
 
 	a {
@@ -353,18 +288,15 @@ $level-margin-right: 8px;
 	.btn-group {
 		border: 1px solid var(--border-color);
 		border-radius: var(--border-radius);
-
 		.btn-paging.btn-info {
 			&:not(:first-child) {
 				border-left: 1px solid var(--border-color);
 			}
-
 			background-color: var(--bg-color);
 			color: var(--text-color);
 			font-weight: var(--weight-medium);
 		}
 	}
-
 	.btn-paging {
 		background-color: var(--control-bg);
 	}
@@ -532,6 +464,9 @@ input.list-header-checkbox {
 		justify-content: flex-end;
 	}
 }
+// .like-action.octicon-heart {
+// 	color: $heart-color;
+// }
 
 .list-comment-count {
 	display: inline-block;
@@ -579,7 +514,6 @@ input.list-header-checkbox {
 	.filter-section {
 		display: flex;
 		padding: 0;
-		align-items: flex-start;
 		margin-top: 3px;
 	}
 
@@ -604,7 +538,6 @@ input.list-header-checkbox {
 	.sort-selector {
 		.btn-group {
 			margin: var(--margin-xs) 0 var(--margin-xs) var(--margin-xs);
-
 			.btn:focus {
 				z-index: unset;
 			}
@@ -619,7 +552,6 @@ input.list-header-checkbox {
 	.icon {
 		width: 14px;
 		height: 14px;
-
 		use {
 			stroke: var(--yellow-800);
 		}
@@ -661,11 +593,8 @@ input.list-header-checkbox {
 	.frappe-list {
 		.result-container {
 			overflow-x: auto;
-
 			.result {
 				overflow-y: hidden;
-				display: table;
-				width: 100%;
 			}
 		}
 	}
@@ -675,15 +604,12 @@ input.list-header-checkbox {
 	.frappe-list {
 		.list-row-container {
 			width: auto;
-
 			.level-left {
 				flex: 0;
-
 				.list-row-col {
 					min-width: auto;
 				}
 			}
-
 			.level-right {
 				border-left: none;
 			}
@@ -703,7 +629,6 @@ input.list-header-checkbox {
 	.layout-main-section-wrapper {
 		width: 100%;
 	}
-
 	.frappe-list {
 		.list-row {
 			.level-right {
@@ -718,42 +643,34 @@ input.list-header-checkbox {
 	.layout-main-section .frappe-list .result-container {
 		.result {
 			overflow: hidden;
-			display: block;
-
 			input.list-row-checkbox,
 			input.list-header-checkbox {
 				width: 15px !important;
 				height: 15px;
 			}
 		}
-
 		.list-row-container:not(:has(.list-row-head)) {
 			.list-row {
 				&.level {
 					align-items: flex-start;
 				}
-
 				.level-left {
 					min-width: auto;
 					display: block;
-
 					.mobile-layout {
 						display: inline-block;
 						z-index: 1;
 						position: relative;
 						padding-left: 10px;
-
 						.list-row-col {
 							margin-right: 0px;
 							min-width: auto;
 						}
-
 						&:has(.filterable:empty) {
 							display: none;
 							padding-left: 37px;
 						}
 					}
-
 					.mobile-layout-seperator:not(.mobile-layout-seperator
 							~ .mobile-layout-seperator) {
 						padding-left: 27px;
@@ -769,12 +686,10 @@ input.list-header-checkbox {
 						}
 					}
 				}
-
 				.level-right {
 					flex: 0 0 auto;
 					width: auto;
 					border-left: none;
-
 					.level-item.visible-xs {
 						margin-top: 1px;
 					}
@@ -782,7 +697,6 @@ input.list-header-checkbox {
 			}
 		}
 	}
-
 	.page-indicator-pill {
 		display: none;
 	}

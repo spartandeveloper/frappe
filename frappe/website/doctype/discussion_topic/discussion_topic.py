@@ -6,8 +6,6 @@ from frappe.model.document import Document
 
 
 class DiscussionTopic(Document):
-	_DOCTYPE_NAME = "Discussion Topic"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -25,14 +23,7 @@ class DiscussionTopic(Document):
 
 
 @frappe.whitelist()
-def submit_discussion(
-	doctype: str,
-	docname: str | int,
-	reply: str,
-	title: str,
-	topic_name: str | None = None,
-	reply_name: str | None = None,
-):
+def submit_discussion(doctype, docname, reply, title, topic_name=None, reply_name=None):
 	if reply_name:
 		doc = frappe.get_doc("Discussion Reply", reply_name)
 		if doc.owner != frappe.session.user:

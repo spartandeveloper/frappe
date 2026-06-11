@@ -852,7 +852,6 @@ frappe.ui.form.ControlLink = class ControlLink extends frappe.ui.form.ControlDat
 	apply_link_field_filters() {
 		let filters = this.parse_filters(JSON.parse(this.df.link_filters));
 		// take filters from the link field and add to the query
-
 		const query_filters = this.get_query?.()?.filters || {};
 		if (query_filters) {
 			filters = { ...filters, ...query_filters };
@@ -891,11 +890,6 @@ frappe.ui.form.ControlLink = class ControlLink extends frappe.ui.form.ControlDat
 		}
 
 		return this.validate_link_and_fetch(value);
-	}
-	after_set_value() {
-		for (const target_field of Object.keys(this.fetch_map)) {
-			this.frm.refresh_field(target_field);
-		}
 	}
 	validate_link_and_fetch(value) {
 		const args = this.get_search_args(value);
@@ -967,17 +961,6 @@ frappe.ui.form.ControlLink = class ControlLink extends frappe.ui.form.ControlDat
 			)
 			.then((response) => {
 				if (!response) return;
-
-				const has_filters = !!(args.filters && Object.keys(args.filters).length);
-				if (!response.name && has_filters) {
-					frappe.show_alert({
-						message: __("{0}: {1} did not match any results.", [
-							__(this.df.label || this.df.fieldname),
-							value,
-						]),
-						indicator: "red",
-					});
-				}
 
 				update_dependant_fields(response);
 				return response.name;
@@ -1072,17 +1055,9 @@ frappe.ui.form.ControlLink = class ControlLink extends frappe.ui.form.ControlDat
 };
 
 if (Awesomplete) {
-	Awesomplete.prototype._itemCursor = 0;
 	Awesomplete.prototype.get_item = function (value) {
-		var matches = this._list.filter(function (item) {
+		return this._list.find(function (item) {
 			return item.value === value;
 		});
-
-		if (matches.length === 0) return null;
-
-		var item = matches[this._itemCursor % matches.length];
-		this._itemCursor++;
-
-		return item;
 	};
 }

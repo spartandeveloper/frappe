@@ -66,7 +66,7 @@ frappe.search.utils = {
 				const doctype = route[1];
 				if (route.length > 2 && doctype !== route[2]) {
 					const docname = route[2];
-					out.label = __(doctype) + " " + frappe.utils.bold(docname);
+					out.label = __(doctype) + " " + docname.bold();
 					out.value = __(doctype) + " " + docname;
 				} else {
 					out.label = __(doctype).bold();
@@ -234,27 +234,15 @@ frappe.search.utils = {
 							},
 						});
 					}
+
 					const isTree = (frappe.boot.tree_view_doctypes || []).includes(item);
-					let option_data = option(
-						isTree ? "Tree" : "List",
-						isTree ? ["Tree", item] : ["List", item],
-						0.05
+					out.push(
+						option(
+							isTree ? "Tree" : "List",
+							isTree ? ["Tree", item] : ["List", item],
+							0.05
+						)
 					);
-					let sidebars = frappe.app.sidebar.get_workspace_sidebars(item);
-					if (sidebars.length > 1) {
-						sidebars.forEach((sidebar) => {
-							let sidebar_option = option(
-								isTree ? "Tree" : "List",
-								isTree ? ["Tree", item] : ["List", item],
-								0.05
-							);
-							sidebar_option.description = `${sidebar}`;
-							sidebar_option.type = "sidebar";
-							out.push(sidebar_option);
-						});
-					} else {
-						out.push(option_data);
-					}
 					if (frappe.model.can_get_report(item)) {
 						out.push(option("Report", ["List", item, "Report"], 0.04));
 					}
@@ -737,20 +725,15 @@ frappe.search.open_global_search_from_navbar_shortcut = function (e) {
  * Open the navbar Awesome Bar from Global Search (Ctrl/Cmd+K).
  */
 frappe.search.open_awesomebar_from_global_search_shortcut = function (e) {
-	if (e) {
-		e.preventDefault();
-	}
-	const awesome_bar = frappe.app.awesome_bar;
-	if (awesome_bar?.is_open()) {
-		awesome_bar.close();
-		return false;
-	}
 	const dlg = frappe.searchdialog?.search;
 	if (dlg?.search_dialog?.is_visible) {
 		const keywords = (dlg.$input?.val() || "").trim();
 		dlg.search_dialog.hide();
 		$("#navbar-search").val(keywords);
 	}
-	awesome_bar.open();
+	$("#navbar-modal-search").click();
+	if (e) {
+		e.preventDefault();
+	}
 	return false;
 };

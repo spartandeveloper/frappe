@@ -77,9 +77,6 @@ def get_bootinfo():
 	bootinfo.home_folder = frappe.db.get_value("File", {"is_home_folder": 1})
 	bootinfo.navbar_settings = get_navbar_settings()
 	bootinfo.notification_settings = get_notification_settings()
-	bootinfo.notification_unread_count = frappe.db.count(
-		"Notification Log", {"read": 0, "for_user": frappe.session.user}
-	)
 	bootinfo.onboarding_tours = get_onboarding_ui_tours()
 	set_time_zone(bootinfo)
 
@@ -153,10 +150,9 @@ def get_letter_heads():
 
 
 def load_conf_settings(bootinfo):
-	from frappe.core.api.file import get_file_chunk_size, get_max_file_size
+	from frappe.core.api.file import get_max_file_size
 
 	bootinfo.max_file_size = get_max_file_size()
-	bootinfo.file_chunk_size = get_file_chunk_size()
 	for key in ("developer_mode", "socketio_port", "file_watcher_port"):
 		if key in frappe.conf:
 			bootinfo[key] = frappe.conf.get(key)
@@ -222,10 +218,10 @@ def load_desktop_data(bootinfo):
 
 
 def load_translations(bootinfo):
-	from frappe.translate import get_translation_version
+	from frappe.translate import get_messages_for_boot
 
 	bootinfo["lang"] = frappe.lang
-	bootinfo["translations_version"] = get_translation_version()
+	bootinfo["__messages"] = get_messages_for_boot()
 
 
 def get_user_info():
@@ -313,19 +309,8 @@ def get_additional_filters_from_hooks():
 
 
 def add_layouts(bootinfo):
-	bootinfo.doctype_layouts = frappe.get_all(
-		"DocType Layout",
-		fields=[
-			"name",
-			"title",
-			"document_type",
-			"based_on",
-			"is_standard",
-			"default_print_format",
-			"default_email_template",
-			"condition",
-		],
-	)
+	# add routes for readable doctypes
+	bootinfo.doctype_layouts = frappe.get_all("DocType Layout", ["name", "route", "document_type"])
 
 
 def get_desk_settings():
@@ -469,7 +454,6 @@ def get_sidebar_items(allowed_workspaces):
 				"filters": item.filters,
 				"route_options": item.route_options,
 				"tab": item.navigate_to_tab,
-				"open_in_new_tab": item.open_in_new_tab,
 			}
 			if (
 				item.link_type == "Report"

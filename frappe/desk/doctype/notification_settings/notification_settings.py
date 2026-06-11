@@ -6,8 +6,6 @@ from frappe.model.document import Document
 
 
 class NotificationSettings(Document):
-	_DOCTYPE_NAME = "Notification Settings"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -132,8 +130,8 @@ def has_permission(doc, ptype="read", user=None):
 
 
 @frappe.whitelist()
-def set_seen_value(value: int, user: str):
+def set_seen_value(value, user):
 	if frappe.flags.read_only:
 		return
 
-	frappe.db.set_value("Notification Settings", frappe.session.user, "seen", value, update_modified=False)
+	frappe.db.set_value("Notification Settings", user, "seen", value, update_modified=False)

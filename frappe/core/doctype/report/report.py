@@ -19,8 +19,6 @@ from frappe.utils.xlsxutils import XLSXMetadata, XLSXStyleBuilder
 
 
 class Report(Document):
-	_DOCTYPE_NAME = "Report"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -35,15 +33,13 @@ class Report(Document):
 		add_total_row: DF.Check
 		add_translate_data: DF.Check
 		columns: DF.Table[ReportColumn]
-		default_letter_head: DF.Link | None
-		default_print_format: DF.Link | None
 		disable_prepared_report_automation: DF.Check
 		disabled: DF.Check
 		filters: DF.Table[ReportFilter]
-		generate_csv: DF.Check
 		is_standard: DF.Literal["No", "Yes"]
 		javascript: DF.Code | None
 		json: DF.Code | None
+		letter_head: DF.Link | None
 		module: DF.Link | None
 		prepared_report: DF.Check
 		query: DF.Code | None
@@ -80,14 +76,12 @@ class Report(Document):
 		if self.is_standard == "Yes":
 			self.validate_standard_report()
 
+			# Letter Head is visible only for non-standard reports.
+			# It should not remain set when it's invisible.
+			self.letter_head = None
+
 		if self.report_type == "Report Builder":
 			self.update_report_json()
-
-		if self.default_print_format and self.has_value_changed("default_print_format"):
-			self.validate_default_print_format()
-
-		if self.default_letter_head and self.has_value_changed("letter_head"):
-			self.validate_default_letter_head()
 
 	def before_insert(self):
 		self.set_doctype_roles()
@@ -96,6 +90,7 @@ class Report(Document):
 		self.export_doc()
 
 	def before_export(self, doc):
+		doc.letter_head = None
 		doc.prepared_report = 0
 
 	def on_trash(self):
@@ -179,10 +174,8 @@ class Report(Document):
 
 		check_safe_sql_query(self.query)
 
-		frappe.db.begin(read_only=True)
 		result = [list(t) for t in frappe.db.sql(self.query, filters)]
 		columns = self.get_columns() or [cstr(c[0]) for c in frappe.db.get_description()]
-		frappe.db.rollback()
 
 		return [columns, result]
 
@@ -430,48 +423,13 @@ class Report(Document):
 		if frappe.session.user != "Administrator":
 			frappe.throw(_("Only Administrator can save a standard report. Please rename and save."))
 
-		if not cint(frappe.conf.developer_mode):
+		if not cint(frappe.conf.developer_mode) and not (
+			frappe.flags.in_migrate
+			or frappe.flags.in_patch
+			or frappe.flags.in_install
+			or frappe.flags.in_import
+		):
 			frappe.throw(_("Standard reports can only be created in developer mode."))
-
-	def validate_default_print_format(self):
-		pf = frappe.db.get_value(
-			"Print Format",
-			self.default_print_format,
-			["report", "print_format_for", "print_format_type", "disabled"],
-			as_dict=True,
-		)
-
-		if (
-			not pf
-			or pf.report != self.name
-			or pf.print_format_for != "Report"
-			or pf.print_format_type != "JS"
-			or pf.disabled
-		):
-			frappe.throw(_("Selected Print Format is invalid for this Report."))
-
-	def validate_default_letter_head(self):
-		if not self.default_letter_head:
-			return
-
-		letter_head = frappe.db.get_value(
-			"Letter Head",
-			self.default_letter_head,
-			["letter_head_for", "standard", "disabled"],
-			as_dict=True,
-		)
-
-		if (
-			not letter_head
-			or letter_head.letter_head_for != "Report"
-			or (self.is_standard == "Yes" and letter_head.standard != "Yes")
-			or letter_head.disabled
-		):
-			frappe.throw(
-				_("Selected Letter Head '{0}' is invalid for '{1}' Report.").format(
-					self.default_letter_head, self.name
-				)
-			)
 
 	@frappe.whitelist()
 	def toggle_disable(self, disable: bool):

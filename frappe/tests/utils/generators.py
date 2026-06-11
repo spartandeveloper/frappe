@@ -35,13 +35,9 @@ __all__ = [
 
 
 @cache
-def get_modules(doctype) -> tuple[str | None, ModuleType | None]:
+def get_modules(doctype) -> tuple[str, ModuleType]:
 	"""Get the modules for the specified doctype"""
 	module = frappe.db.get_value("DocType", doctype, "module")
-	if not module:
-		# DocType is not installed on this site (e.g. belongs to an uninstalled app);
-		# treat it as a dead-end leaf rather than raising DoesNotExistError.
-		return None, None
 	try:
 		test_module = load_doctype_module(doctype, module, "test_")
 		if test_module:
@@ -53,7 +49,7 @@ def get_modules(doctype) -> tuple[str | None, ModuleType | None]:
 
 
 # @cache - don't cache the recursion, code depends on its recurn value declining
-def get_missing_records_doctypes(doctype, visited=None, _parent=None) -> list[str]:
+def get_missing_records_doctypes(doctype, visited=None) -> list[str]:
 	"""Get the dependencies for the specified doctype in a depth-first manner"""
 
 	if visited is None:
@@ -66,18 +62,7 @@ def get_missing_records_doctypes(doctype, visited=None, _parent=None) -> list[st
 	# Mark as visited
 	visited.add(doctype)
 
-	module, test_module = get_modules(doctype)
-	if module is None:
-		# DocType is not installed on this site; skip it instead of crashing the
-		# whole test run. This typically means a Link field points to a DocType
-		# from an optional/uninstalled app.
-		testing_logger.warning(
-			"Skipping test record generation for %r (linked from %r): DocType not installed on this site",
-			doctype,
-			_parent,
-		)
-		return []
-
+	_module, test_module = get_modules(doctype)
 	meta = frappe.get_meta(doctype)
 	link_fields = meta.get_link_fields()
 
@@ -94,7 +79,7 @@ def get_missing_records_doctypes(doctype, visited=None, _parent=None) -> list[st
 	# Recursive depth-first traversal
 	result = []
 	for dep_doctype in unique_doctypes:
-		result.extend(get_missing_records_doctypes(dep_doctype, visited, _parent=doctype))
+		result.extend(get_missing_records_doctypes(dep_doctype, visited))
 
 	result.append(doctype)
 	return result

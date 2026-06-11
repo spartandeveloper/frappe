@@ -38,14 +38,7 @@ frappe.ui.form.Form = class FrappeForm {
 		this.events = {};
 		this.fetch_dict = {};
 		this.parent = parent;
-		// frappe.get_doc (not frappe.get_meta) because the layout doc is loaded via
-		// frappe.model.with_doc; also guards against a stale name from a prior navigation.
-		this.doctype_layout = (() => {
-			if (!doctype_layout_name) return null;
-			const layout = frappe.get_doc("DocType Layout", doctype_layout_name);
-			if (layout && layout.document_type === doctype) return layout;
-			return null;
-		})();
+		this.doctype_layout = frappe.get_meta(doctype_layout_name);
 		this.undo_manager = new UndoManager({ frm: this });
 		this.setup_meta(doctype);
 		this.debounced_reload_doc = frappe.utils.debounce(this.reload_doc.bind(this), 1000);
@@ -175,7 +168,6 @@ frappe.ui.form.Form = class FrappeForm {
 		frappe.ui.keys.add_shortcut({
 			shortcut: "ctrl+p",
 			action: () => this.print_doc(),
-			page: this.page,
 			description: __("Print document"),
 			condition: () => frappe.model.can_print(this.doctype, this) && !this.meta.issingle,
 		});
@@ -624,13 +616,17 @@ frappe.ui.form.Form = class FrappeForm {
 			this.layout.show_message();
 
 			frappe.run_serially([
-				// resolve layout before toolbar and fields render
-				() => this._resolve_layout(),
+				// header must be refreshed before client methods
+				// because add_custom_button
 				() => this.refresh_header(switched),
+				// trigger global trigger
+				// to use this
 				() => $(document).trigger("form-refresh", [this]),
+				// fields
 				() => this.refresh_fields(),
+				// call trigger
 				() => this.script_manager.trigger("refresh"),
-				() => this.apply_layout_defaults(),
+				// call onload post render for callbacks to be fired
 				() => {
 					if (this.cscript.is_onload) {
 						this.onload_post_render();
@@ -654,116 +650,6 @@ frappe.ui.form.Form = class FrappeForm {
 				this.scroll_to_element();
 			});
 		});
-	}
-
-	/**
-	 * Evaluate layout conditions against the current doc.
-	 * Finds the first layout whose condition is truthy, reflects it in the
-	 * `layout` URL param, rebuilds the layout DOM if it changed, then the
-	 * existing refresh chain picks up the new layout.
-	 * Returns a Promise so frappe.run_serially awaits it.
-	 */
-	_resolve_layout() {
-		// Guard against re-entrancy (model.set_value can trigger another refresh)
-		if (this._resolving_layout) return;
-
-		const layouts = (frappe.boot.doctype_layouts || []).filter(
-			(l) => l.document_type === this.doctype && l.condition
-		);
-		if (!layouts.length) return;
-
-		let matched = null;
-		for (const l of layouts) {
-			try {
-				// eslint-disable-next-line no-new-func
-				const result = new Function("doc", `return !!(${l.condition})`)(this.doc);
-				if (result) {
-					matched = l;
-					break;
-				}
-			} catch (e) {
-				console.warn(`DocType Layout condition error (${l.name}):`, e);
-			}
-		}
-		const matched_name = matched ? matched.name : null;
-		const rendered_name = this.doctype_layout?.name || null;
-
-		const _url = new URL(window.location.href);
-		if (matched_name) {
-			_url.searchParams.set("layout", matched_name);
-		} else {
-			_url.searchParams.delete("layout");
-		}
-		history.replaceState(history.state, "", _url.toString());
-
-		if (matched_name === rendered_name) return;
-
-		const apply = (layout_doc) => {
-			this.doctype_layout = layout_doc || null;
-			this._rebuild_layout();
-		};
-
-		if (!matched_name) {
-			apply(null);
-			return;
-		}
-
-		return new Promise((resolve) => {
-			this._resolving_layout = true;
-			frappe.model.with_doc("DocType Layout", matched_name, () => {
-				apply(frappe.get_doc("DocType Layout", matched_name));
-				this._resolving_layout = false;
-				resolve();
-			});
-		});
-	}
-
-	_rebuild_layout() {
-		const old_wrapper = this.layout.wrapper;
-		this.grids = [];
-		const $dashboard = $(this.dashboard?.parent).detach();
-		this.layout = new frappe.ui.form.Layout({
-			parent: this.body,
-			doctype: this.doctype,
-			doctype_layout: this.doctype_layout,
-			frm: this,
-			with_dashboard: true,
-			card_layout: true,
-		});
-		this.layout.make();
-
-		let dashboard_added = false;
-		if (this.layout.tabs.length) {
-			this.layout.tabs.every((tab) => {
-				if (tab.df.show_dashboard) {
-					tab.wrapper.prepend($dashboard);
-					dashboard_added = true;
-					return false;
-				}
-				return true;
-			});
-			if (!dashboard_added) {
-				this.layout.tabs[0].wrapper.prepend($dashboard);
-			}
-		} else {
-			this.layout.wrapper.find(".form-page").prepend($dashboard);
-		}
-
-		old_wrapper.remove();
-
-		if (this.active_tab_map) delete this.active_tab_map[this.docname];
-
-		this.layout.doc = this.doc;
-		this.layout.attach_doc_and_docfields();
-		this.layout.set_tab_as_active();
-		this.fields_dict = this.layout.fields_dict;
-		this.fields = this.layout.fields_list;
-	}
-
-	apply_layout_defaults() {
-		const layout = this.doctype_layout;
-		this._layout_print_format = layout?.default_print_format || null;
-		this._layout_email_template = layout?.default_email_template || null;
 	}
 
 	onload_post_render() {
@@ -891,32 +777,13 @@ frappe.ui.form.Form = class FrappeForm {
 		this.viewers.refresh();
 
 		this.dashboard.refresh();
-		const _route_key = frappe.breadcrumbs.current_page();
-		const _crumb = frappe.breadcrumbs.all[_route_key];
-		if (_crumb) {
-			_crumb.layout_name = this.doctype_layout?.name || null;
-		}
 		frappe.breadcrumbs.update();
 
-		this._update_layout_indicator();
 		this.show_submit_message();
 		this.clear_custom_buttons();
 		this.show_web_link();
 		this.show_report_bug_link();
 		this.show_workflow_read_only_banner();
-	}
-
-	_update_layout_indicator() {
-		this.page.wrapper.find(".layout-indicator").remove();
-		if (this.doctype_layout?.title) {
-			this.page.wrapper
-				.find(".title-area")
-				.append(
-					`<span class="layout-indicator indicator-pill ms-2">${frappe.utils.escape_html(
-						__(this.doctype_layout.title)
-					)}</span>`
-				);
-		}
 	}
 
 	// SAVE
@@ -1509,10 +1376,6 @@ frappe.ui.form.Form = class FrappeForm {
 		frappe.route_options = {
 			frm: this,
 		};
-		// Use layout default print format if one is set
-		if (this._layout_print_format) {
-			frappe.route_options.print_format = this._layout_print_format;
-		}
 		frappe.set_route("print", this.doctype, this.doc.name);
 	}
 
@@ -1567,8 +1430,6 @@ frappe.ui.form.Form = class FrappeForm {
 			recipients: this.doc.email || this.doc.email_id || this.doc.contact_email,
 			attach_document_print: true,
 			message: message,
-			// Use layout default email template if one is set
-			email_template: this._layout_email_template || undefined,
 		});
 	}
 
@@ -1722,12 +1583,11 @@ frappe.ui.form.Form = class FrappeForm {
 				history.replaceState(null, null, url);
 			}
 		} else if (window.location.hash) {
-			const id = decodeURIComponent(window.location.hash.substring(1));
-			const element = id && document.getElementById(id);
-			if (element) {
-				frappe.utils.scroll_to(element, true, 200, null, null, true);
-			} else if (id) {
-				this.scroll_to_field(id) && history.replaceState(null, null, " ");
+			if ($(window.location.hash).length) {
+				frappe.utils.scroll_to(window.location.hash, true, 200, null, null, true);
+			} else {
+				this.scroll_to_field(window.location.hash.replace("#", "")) &&
+					history.replaceState(null, null, " ");
 			}
 		}
 	}
@@ -2157,7 +2017,7 @@ frappe.ui.form.Form = class FrappeForm {
 		}
 	}
 
-	make_new(doctype, fieldname) {
+	make_new(doctype) {
 		// make new doctype from the current form
 		// will handover to `make_methods` if defined
 		// or will create and match link fields
@@ -2171,7 +2031,7 @@ frappe.ui.form.Form = class FrappeForm {
 				let new_doc = frappe.model.get_new_doc(doctype, null, null, true);
 
 				// set link fields (if found)
-				me.set_link_field(doctype, new_doc, fieldname);
+				me.set_link_field(doctype, new_doc);
 
 				frappe.ui.form.make_quick_entry(doctype, null, null, new_doc);
 				// frappe.set_route('Form', doctype, new_doc.name);
@@ -2179,27 +2039,16 @@ frappe.ui.form.Form = class FrappeForm {
 		}
 	}
 
-	set_link_field(doctype, new_doc, fieldname) {
+	set_link_field(doctype, new_doc) {
 		let me = this;
 		frappe.get_meta(doctype).fields.forEach(function (df) {
-			const isLinkToParent = df.fieldtype === "Link" && df.options === me.doctype;
-
-			if (fieldname) {
-				if (df.fieldname === fieldname && isLinkToParent) {
-					new_doc[df.fieldname] = me.doc.name;
-				}
-				if (df.fieldtype === "Table" && df.options && df.reqd) {
-					me.set_link_field(df.options, new_doc[df.fieldname][0]);
-				}
-				return;
-			}
-
-			if (isLinkToParent) {
+			if (df.fieldtype === "Link" && df.options === me.doctype) {
 				new_doc[df.fieldname] = me.doc.name;
 			} else if (["Link", "Dynamic Link"].includes(df.fieldtype) && me.doc[df.fieldname]) {
 				new_doc[df.fieldname] = me.doc[df.fieldname];
 			} else if (df.fieldtype === "Table" && df.options && df.reqd) {
-				me.set_link_field(df.options, new_doc[df.fieldname][0]);
+				let row = new_doc[df.fieldname][0];
+				me.set_link_field(df.options, row);
 			}
 		});
 	}
@@ -2244,7 +2093,7 @@ frappe.ui.form.Form = class FrappeForm {
 		}
 
 		// scroll to input
-		frappe.utils.scroll_to($el, true, 15, $(".main-section"));
+		frappe.utils.scroll_to($el, true, 15);
 
 		// focus if text field
 		if (focus) {
@@ -2409,7 +2258,7 @@ frappe.ui.form.Form = class FrappeForm {
 				this.meta.is_submittable &&
 				this.meta.queue_in_background &&
 				!this.doc.__islocal &&
-				this.doc.docstatus <= 1
+				this.doc.docstatus === 0
 			)
 		) {
 			wrapper.length && wrapper.remove();
@@ -2427,7 +2276,7 @@ frappe.ui.form.Form = class FrappeForm {
 				args: { doctype: this.doctype, docname: this.docname },
 			})
 			.then((r) => {
-				if (r.message?.latest_submission && r.message.status !== "Finished") {
+				if (r.message?.latest_submission) {
 					// if we are here that means some submission(s) were queued and are in queued/failed state
 					let submission_label = __("Previous Submission");
 					let secondary = "";

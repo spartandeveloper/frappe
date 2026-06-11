@@ -132,7 +132,7 @@ frappe.dashboard_utils = {
 
 	remove_common_static_filter_values(static_filters, dynamic_filters) {
 		if (dynamic_filters) {
-			if (Array.isArray(static_filters)) {
+			if ($.isArray(static_filters)) {
 				static_filters = static_filters.filter((static_filter) => {
 					for (let dynamic_filter of dynamic_filters) {
 						if (
@@ -277,7 +277,7 @@ frappe.dashboard_utils = {
 			primary_action: (values) => {
 				values.name = docname;
 				values.set_standard = frappe.boot.developer_mode;
-				return frappe.xcall(method, { args: values }).then(() => {
+				frappe.xcall(method, { args: values }).then(() => {
 					let dashboard_route_html = `<a href = "/desk/dashboard/${values.dashboard}">${values.dashboard}</a>`;
 					let message = __("{0} {1} added to Dashboard {2}", [
 						doctype,
@@ -286,8 +286,9 @@ frappe.dashboard_utils = {
 					]);
 
 					frappe.msgprint(message);
-					dialog.hide();
 				});
+
+				dialog.hide();
 			},
 		});
 

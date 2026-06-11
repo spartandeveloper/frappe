@@ -35,8 +35,6 @@ from frappe.utils.xlsxutils import make_xlsx
 
 
 class AutoEmailReport(Document):
-	_DOCTYPE_NAME = "Auto Email Report"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -303,7 +301,7 @@ class AutoEmailReport(Document):
 
 
 @frappe.whitelist()
-def download(name: str):
+def download(name):
 	"""Download report locally"""
 	auto_email_report = frappe.get_doc("Auto Email Report", name)
 	auto_email_report.check_permission()
@@ -319,7 +317,7 @@ def download(name: str):
 
 
 @frappe.whitelist()
-def send_now(name: str):
+def send_now(name):
 	"""Send Auto Email report now"""
 	auto_email_report = frappe.get_doc("Auto Email Report", name)
 	auto_email_report.check_permission()
@@ -363,8 +361,8 @@ def process_auto_email_report(report):
 
 def send_monthly():
 	"""Check reports to be sent monthly"""
-	for report in frappe.get_docs("Auto Email Report", filters={"enabled": 1, "frequency": "Monthly"}):
-		report.send()
+	for report in frappe.get_all("Auto Email Report", {"enabled": 1, "frequency": "Monthly"}):
+		frappe.get_doc("Auto Email Report", report.name).send()
 
 
 def make_links(columns, data):

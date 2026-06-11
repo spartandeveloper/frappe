@@ -30,9 +30,7 @@ frappe.Application = class Application {
 		this.startup();
 	}
 
-	async startup() {
-		// Wait for translations to be loaded before rendering any UI
-		if (frappe._translations_loaded) await frappe._translations_loaded;
+	startup() {
 		frappe.realtime.init();
 		frappe.model.init();
 
@@ -285,6 +283,7 @@ frappe.Application = class Application {
 
 			frappe.boot.setup_complete = frappe.boot.sysdefaults["setup_complete"];
 			frappe.user.name = frappe.boot.user.name;
+			frappe.router.setup();
 		} else {
 			this.set_as_guest();
 		}
@@ -529,6 +528,7 @@ frappe.Application = class Application {
 							newdoc.idx = null;
 							newdoc.__run_link_triggers = false;
 							newdoc.on_paste_event = true;
+							newdoc = JSON.parse(JSON.stringify(newdoc));
 							frappe.set_route("Form", newdoc.doctype, newdoc.name);
 							frappe.dom.unfreeze();
 						});

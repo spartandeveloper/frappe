@@ -48,8 +48,6 @@ if TYPE_CHECKING:
 
 
 class Event(Document):
-	_DOCTYPE_NAME = "Event"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -139,7 +137,7 @@ class Event(Document):
 			return
 
 		for participant in self.event_participants:
-			if communications := frappe.get_docs(
+			if communications := frappe.get_all(
 				"Communication",
 				filters=[
 					["Communication", "reference_doctype", "=", self.doctype],
@@ -147,9 +145,11 @@ class Event(Document):
 					["Communication Link", "link_doctype", "=", participant.reference_doctype],
 					["Communication Link", "link_name", "=", participant.reference_docname],
 				],
+				pluck="name",
 				distinct=True,
 			):
-				for communication in communications:
+				for comm in communications:
+					communication = frappe.get_doc("Communication", comm)
 					self.update_communication(participant, communication)
 			else:
 				meta = frappe.get_meta(participant.reference_doctype)
@@ -236,7 +236,7 @@ class Event(Document):
 
 
 @frappe.whitelist()
-def update_attending_status(event_name: str, attendee: str, status: str):
+def update_attending_status(event_name, attendee, status):
 	event_doc = frappe.get_doc("Event", event_name)
 	caller = frappe.session.user
 
@@ -259,7 +259,7 @@ def update_attending_status(event_name: str, attendee: str, status: str):
 
 
 @frappe.whitelist()
-def delete_communication(event: str | dict[str, Any], reference_doctype: str, reference_docname: str | int):
+def delete_communication(event, reference_doctype, reference_docname):
 	if isinstance(event, str):
 		event = json.loads(event)
 

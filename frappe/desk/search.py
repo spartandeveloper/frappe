@@ -84,7 +84,7 @@ def search_widget(
 	start: int = 0,
 	page_length: int = 10,
 	filters: str | None | dict | list = None,
-	filter_fields: str | None = None,
+	filter_fields=None,
 	as_dict: bool = False,
 	reference_doctype: str | None = None,
 	ignore_user_permissions: bool = False,
@@ -200,9 +200,7 @@ def search_widget(
 		}
 		search_fields = ["name"]
 		if meta.title_field:
-			is_virtual_field = getattr(meta.get_field(meta.title_field), "is_virtual", False)
-			if not is_virtual_field:
-				search_fields.append(meta.title_field)
+			search_fields.append(meta.title_field)
 
 		if meta.search_fields:
 			search_fields.extend(meta.get_search_fields())
@@ -374,12 +372,7 @@ def build_for_autosuggest(res: list[tuple], doctype: str) -> list[LinkSearchResu
 		for item in res:
 			item = list(item)
 			if len(item) == 1:
-				title_field = meta.title_field
-				docfield = meta.get_field(title_field)
-				if docfield and docfield.is_virtual:
-					doc = frappe.get_doc(meta.name, item[0])
-					title_value = doc.get_virtual_field_value(docfield)
-				item = [item[0], title_value or item[0]]
+				item = [item[0], item[0]]
 			label = _(item[1]) if meta.translated_doctype else item[1]
 			item[1] = item[0]
 
@@ -426,7 +419,7 @@ def filter_translated(values, txt: str, as_dict: bool) -> list:
 
 
 @frappe.whitelist()
-def get_names_for_mentions(search_term: str):
+def get_names_for_mentions(search_term):
 	users_for_mentions = frappe.cache.get_value("users_for_mentions", get_users_for_mentions)
 	user_groups = frappe.cache.get_value("user_groups", get_user_groups)
 
@@ -447,7 +440,7 @@ def get_names_for_mentions(search_term: str):
 def get_users_for_mentions():
 	return frappe.get_all(
 		"User",
-		fields=["name as id", "full_name as value", "email"],
+		fields=["name as id", "full_name as value"],
 		filters={
 			"name": ["not in", ("Administrator", "Guest")],
 			"allowed_in_mentions": True,
@@ -462,7 +455,7 @@ def get_user_groups():
 
 
 @frappe.whitelist()
-def get_link_title(doctype: str, docname: str | int):
+def get_link_title(doctype, docname):
 	meta = frappe.get_meta(doctype)
 
 	if meta.show_title_field_in_link:

@@ -153,19 +153,14 @@ frappe.views.QueryReport = class QueryReport extends frappe.views.BaseList {
 			// so refresh report again
 			this.refresh_report(route_options);
 		} else {
-			// same report — preserve filters/column widths but refresh
-			// report_doc so menu items (e.g. Documentation link) stay in sync
-			this.get_report_doc().then(() => {
-				this.page.clear_menu();
-				this.menu_items = this.get_menu_items();
-				this.set_menu_items();
-			});
+			// same report
+			// don't do anything to preserve state
+			// like filters and datatable column widths
 		}
 	}
 
 	load_report(route_options) {
 		this.page.clear_inner_toolbar();
-		this.page.clear_menu();
 		this.route = frappe.get_route();
 		this.page_name = frappe.get_route_str();
 		this.report_name = this.route[1];
@@ -805,9 +800,6 @@ frappe.views.QueryReport = class QueryReport extends frappe.views.BaseList {
 				if (data.prepared_report) {
 					this.prepared_report = true;
 					this.prepared_report_document = data.doc;
-					if (data.attachments.length) {
-						data.doc.attachments = data.attachments;
-					}
 					// If query_string contains prepared_report_name then set filters
 					// to match the mentioned prepared report doc and disable editing
 					if (this.prepared_report_name) {
@@ -888,27 +880,21 @@ frappe.views.QueryReport = class QueryReport extends frappe.views.BaseList {
 
 	add_prepared_report_buttons(doc) {
 		if (doc) {
-			let is_csv =
-				doc.attachments &&
-				doc.attachments.some((attachment) => attachment.file_name.endsWith(".csv"));
-			let label = is_csv ? __("Download Report as CSV") : __("Download Report");
-			let format = is_csv ? "csv" : "json";
 			this.page.add_inner_button(
-				label,
+				__("Download Report"),
 				function () {
 					window.open(
 						frappe.urllib.get_full_url(
 							"/api/method/frappe.core.doctype.prepared_report.prepared_report.download_attachment?" +
 								"dn=" +
-								encodeURIComponent(doc.name) +
-								"&format=" +
-								encodeURIComponent(format)
+								encodeURIComponent(doc.name)
 						)
 					);
 				},
 				__("Actions")
 			);
 		}
+
 		// Three cases
 		// 1. First time with given filters, no data.
 		// 2. Showing data from specific report
@@ -1059,6 +1045,11 @@ frappe.views.QueryReport = class QueryReport extends frappe.views.BaseList {
 				const data = r.message;
 				// Rememeber the name of Prepared Report doc
 				this.prepared_report_doc_name = data.name;
+				let alert_message =
+					`<a href='/desk/prepared-report/${data.name}'>` +
+					__("Report initiated, click to view status") +
+					`</a>`;
+				frappe.show_alert({ message: alert_message, indicator: "orange" }, 10);
 				this.toggle_nothing_to_show(true);
 			});
 		}
@@ -1724,7 +1715,7 @@ frappe.views.QueryReport = class QueryReport extends frappe.views.BaseList {
 				if (docfield.fieldtype === "Check") {
 					display_value = this.boolean_labels[cint(value)];
 				} else {
-					display_value = frappe.format(value, docfield, { for_print: true });
+					display_value = frappe.format(value, docfield);
 				}
 
 				return `<div class="filter-row">
@@ -1932,12 +1923,6 @@ frappe.views.QueryReport = class QueryReport extends frappe.views.BaseList {
 				standard: true,
 			},
 			{
-				label: __("Documentation"),
-				action: () => window.open(this.report_doc.documentation_url),
-				condition: () => !!this.report_doc?.documentation_url,
-				standard: true,
-			},
-			{
 				label: __("Print"),
 
 				action: () => {
@@ -1946,11 +1931,9 @@ frappe.views.QueryReport = class QueryReport extends frappe.views.BaseList {
 					let dialog = frappe.ui.get_print_settings(
 						false,
 						(print_settings) => this.print_report(print_settings),
-						this.report_doc.default_letter_head,
+						this.report_doc.letter_head,
 						this.get_visible_columns(),
-						true,
-						null,
-						this.report_doc.default_print_format
+						true
 					);
 					this.add_portrait_warning(dialog);
 				},
@@ -2135,7 +2118,7 @@ frappe.views.QueryReport = class QueryReport extends frappe.views.BaseList {
 							},
 						],
 						primary_action: (values) => {
-							return frappe.call({
+							frappe.call({
 								method: "frappe.desk.query_report.save_report",
 								args: {
 									reference_report: this.report_name,

@@ -15,8 +15,6 @@ class NamingSeriesNotSetError(frappe.ValidationError):
 
 
 class DocumentNamingSettings(Document):
-	_DOCTYPE_NAME = "Document Naming Settings"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -176,7 +174,7 @@ class DocumentNamingSettings(Document):
 		NamingSeries(series).validate()
 
 	@frappe.whitelist()
-	def get_options(self, doctype: str | None = None):
+	def get_options(self, doctype=None):
 		doctype = doctype or self.transaction_type
 		if not doctype:
 			return

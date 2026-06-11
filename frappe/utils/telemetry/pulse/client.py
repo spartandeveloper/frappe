@@ -1,6 +1,5 @@
 import time
 from contextlib import suppress
-from typing import Any
 
 from orjson import JSONDecodeError
 
@@ -24,15 +23,7 @@ def is_enabled() -> bool:
 
 
 @frappe.whitelist()
-def capture(
-	event_name: str,
-	site: str | None = None,
-	app: str | None = None,
-	user: str | None = None,
-	captured_at: str | None = None,
-	properties: dict[str, Any] | None = None,
-	interval: int | str | None = None,
-):
+def capture(event_name, site=None, app=None, user=None, captured_at=None, properties=None, interval=None):
 	if not is_enabled():
 		return
 
@@ -54,7 +45,7 @@ def capture(
 
 
 @frappe.whitelist()
-def bulk_capture(events: str | list[dict[str, Any]]):
+def bulk_capture(events):
 	if not is_enabled():
 		return
 
@@ -235,9 +226,7 @@ class EventQueue:
 
 
 @frappe.whitelist()
-def get_debug_info(
-	fetch_events: int | str | bool | None = None, fetch_rate_limited_events: int | str | bool | None = None
-):
+def get_debug_info(fetch_events=None, fetch_rate_limited_events=None):
 	frappe.only_for("System Manager")
 
 	info = frappe._dict()

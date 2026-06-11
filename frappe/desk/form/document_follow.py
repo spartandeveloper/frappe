@@ -1,8 +1,5 @@
 # Copyright (c) 2015, Frappe Technologies Pvt. Ltd. and Contributors
 # License: MIT. See LICENSE
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
 
 import frappe
 import frappe.utils
@@ -10,9 +7,6 @@ from frappe import _
 from frappe.model import log_types
 from frappe.query_builder import DocType
 from frappe.utils import get_url_to_form
-
-if TYPE_CHECKING:
-	from frappe.model.document import Document
 
 
 @frappe.whitelist()
@@ -27,7 +21,7 @@ def update_follow(doctype: str, doc_name: str, following: bool | str):
 
 
 @frappe.whitelist()
-def follow_document(doctype: str, doc_name: str, user: str) -> Document | bool:
+def follow_document(doctype, doc_name, user):
 	"""
 	param:
 	Doctype name
@@ -79,7 +73,7 @@ def follow_document(doctype: str, doc_name: str, user: str) -> Document | bool:
 
 
 @frappe.whitelist()
-def unfollow_document(doctype: str, doc_name: str, user: str) -> bool:
+def unfollow_document(doctype, doc_name, user):
 	if user != frappe.session.user and not frappe.has_permission("Document Follow", "write"):
 		frappe.throw(_("You can only unfollow documents for yourself."), frappe.PermissionError)
 
@@ -255,7 +249,7 @@ def is_document_followed(doctype, doc_name, user):
 
 
 @frappe.whitelist()
-def get_follow_users(doctype: str, doc_name: str):
+def get_follow_users(doctype, doc_name):
 	return frappe.get_all(
 		"Document Follow", filters={"ref_doctype": doctype, "ref_docname": doc_name}, fields=["user"]
 	)

@@ -219,7 +219,7 @@ class DesktopPage {
 		let saved_layout = JSON.parse(localStorage.getItem(`${frappe.session.user}:desktop`));
 		if (!this.data && saved_layout) {
 			this.save_layout(saved_layout);
-		} else if (this.data && Array.isArray(this.data) && this.data.length > 0) {
+		} else if (Object.keys(this.data).length != 0) {
 			frappe.desktop_icons = this.data;
 		} else {
 			frappe.desktop_icons = frappe.boot.desktop_icons;
@@ -247,21 +247,9 @@ class DesktopPage {
 		$(this.page.body).empty();
 		this.awesomebar_setup = false;
 		$(frappe.render_template("desktop")).appendTo(this.page.body);
-		if (this.data !== undefined) {
-			this.render();
-		} else {
-			const me = this;
-			frappe.call({
-				method: "frappe.desk.doctype.desktop_layout.desktop_layout.get_layout",
-				callback: function (r) {
-					me.data = r.message;
-					me.render();
-				},
-			});
+		if (!this.data) {
+			this.data = JSON.parse($("#desktop-layout").text());
 		}
-	}
-
-	render() {
 		this.sync_layout();
 		this.prepare();
 		this.wrapper = this.page.body.find(".desktop-container");
@@ -511,9 +499,9 @@ class DesktopPage {
 
 	setup_awesomebar() {
 		if (!frappe.is_mobile()) {
-			$(".search-widget-shortcut").html("Ctrl+K");
+			$(".desktop-keyboard-shortcut").html("Ctrl+K");
 			if (frappe.utils.is_mac()) {
-				$(".search-widget-shortcut").html("⌘K");
+				$(".desktop-keyboard-shortcut").html("⌘K");
 			}
 		}
 		if (this.awesomebar_setup) return;
@@ -521,12 +509,12 @@ class DesktopPage {
 
 		if (frappe.boot.desk_settings.search_bar) {
 			let awesome_bar = new frappe.search.AwesomeBar();
-			awesome_bar.setup(".search-widget-wrapper #search-widget-button");
+			awesome_bar.setup(".desktop-search-wrapper #desktop-navbar-modal-search");
 
 			frappe.ui.keys.add_shortcut({
 				shortcut: "ctrl+k",
 				action: function (e) {
-					$(".search-widget-wrapper #search-widget-button").click();
+					$(".desktop-search-wrapper #desktop-navbar-modal-search").click();
 					e.preventDefault();
 					return false;
 				},
@@ -946,42 +934,7 @@ class DesktopIcon {
 		if (this.icon_type == "Folder") {
 			if (this.icon_data.child_icons.length == 0) return false;
 		}
-		if (!this.is_configured() && !this.can_see_misconfigured_icons()) {
-			return false;
-		}
 		return true;
-	}
-	can_see_misconfigured_icons() {
-		return (
-			frappe.boot.developer_mode || frappe.user.has_role(["System Manager", "Administrator"])
-		);
-	}
-	is_configured() {
-		if (this.child_icons?.length && (this.icon_type == "App" || this.icon_type == "Folder")) {
-			return true;
-		}
-		return Boolean(this.icon_route);
-	}
-	get_config_issue() {
-		const icon = this.icon_data;
-		if (icon.link_type == "External") {
-			return __("This icon is an External link, but no URL is set.");
-		}
-		if (icon.link_type == "Workspace Sidebar") {
-			let sidebar = frappe.boot.workspace_sidebar_item[icon.label.toLowerCase()];
-			if (!sidebar) {
-				return __("No workspace sidebar named '{0}' was found.", [icon.label]);
-			}
-			let first_link = sidebar.items.find((i) => i.type == "Link");
-			if (!first_link) {
-				return __("The '{0}' workspace sidebar has no links to open.", [icon.label]);
-			}
-			return __(
-				"The first link in the '{0}' sidebar points to {1} '{2}', which could not be found.",
-				[icon.label, first_link.link_type, first_link.link_to]
-			);
-		}
-		return __("This icon has no link type configured.");
 	}
 	get_child_icons_data() {
 		return this.icon_data.child_icons.sort((a, b) => a.idx - b.idx);
@@ -1064,8 +1017,7 @@ class DesktopIcon {
 				let modal = frappe.desktop_utils.create_desktop_modal(me);
 				modal.setup(me.icon_title, me.child_icons, 4);
 				let $title = modal.modal.find(".modal-title");
-				const edit_mode = frappe.pages["desktop"].desktop_page.edit_mode;
-				let title = new InlineEditor($title, this.icon_data.label, edit_mode, function (
+				let title = new InlineEditor($title, this.icon_data.label, function (
 					old_value,
 					new_value
 				) {
@@ -1077,10 +1029,6 @@ class DesktopIcon {
 					add_icons_to_folder(new_value, folder_icons);
 
 					frappe.pages["desktop"].desktop_page.update();
-
-					if (!frappe.pages["desktop"].desktop_page.edit_mode) {
-						frappe.pages["desktop"].desktop_page.save_layout(frappe.desktop_icons, []);
-					}
 				});
 				modal.show();
 			});
@@ -1096,12 +1044,11 @@ class DesktopIcon {
 				this.icon.attr("href", this.icon_route);
 			} else {
 				this.icon.on("click", function (event) {
-					event.preventDefault();
-					frappe.msgprint({
-						title: __("Icon Not Configured"),
-						message: me.get_config_issue(),
-						indicator: "orange",
-					});
+					frappe.msgprint(
+						__(
+							"Icon is not correctly configured please check the workspace sidebar to it"
+						)
+					);
 				});
 			}
 		}
@@ -1270,106 +1217,52 @@ class IconsPane {
 }
 
 class InlineEditor {
-	constructor(container, initialValue = "", editMode = false, onRename = () => {}) {
+	constructor(container, initialValue = "", onRename = () => {}) {
 		this.container = container;
-		this.currentValue = initialValue;
-		this.editMode = editMode;
-		this.onRename = typeof editMode === "function" ? editMode : onRename;
-		if (typeof editMode === "function") {
-			this.editMode = false;
-		}
-		this.isEditing = false;
+		this.initialValue = initialValue;
+		this.onRename = onRename;
 
 		this.render();
 		this.bindEvents();
 	}
 
 	render() {
-		const tooltip = this.editMode ? __("Click to edit") : "";
-		const editableClass = this.editMode ? "title-widget--editable" : "title-widget--read-only";
 		this.container.html(`
-			<div class="title-widget ${editableClass}" title="${tooltip}">
-				<span class="title-input-label">${__(this.currentValue)}</span>
-				<div class="title-input-wrapper" style="display: none;">
-					<input type="text" class="title-input" />
+			<div class="title-widget">
+				<div class="title-input-label">
+					<span>${__(this.initialValue)}</span>
+				</div>
+				<div class="title-input-wrapper">
+					<input class="title-input">
 				</div>
 			</div>
 		`);
 
-		this.$widget = this.container.find(".title-widget");
 		this.input = this.container.find(".title-input");
 		this.label = this.container.find(".title-input-label");
-		this.wrapper = this.container.find(".title-input-wrapper");
 	}
 
 	bindEvents() {
-		this.label.on("click", (e) => {
-			e.stopPropagation();
-			if (!frappe.pages["desktop"].desktop_page.edit_mode) return;
-			this.startEditing();
+		this.container.on("click", () => {
+			if (frappe.pages["desktop"].desktop_page.edit_mode) {
+				this.label.css("visibility", "hidden");
+				this.input.focus().select();
+			}
 		});
 
-		this.input.on("keydown", (e) => {
-			if (e.key === "Enter") {
-				e.preventDefault();
-				this.commit();
-			} else if (e.key === "Escape") {
-				e.preventDefault();
-				this.cancel();
+		this.input.on("keydown", (event) => {
+			if (event.key === "Enter") {
+				const newValue = this.input.val().trim();
+				this.input.css("display", "none");
+				this.label.css("visibility", "visible");
+				this.label.find("span").text(newValue);
+
+				this.onRename(this.initialValue, newValue, this);
 			}
 		});
 
 		this.input.on("blur", () => {
-			this.commit();
+			this.label.css("visibility", "visible");
 		});
-
-		this.input.on("input", () => {
-			this.resizeInput();
-		});
-	}
-
-	startEditing() {
-		if (this.isEditing) return;
-		this.isEditing = true;
-		this.initialValue = this.currentValue;
-		this.label.hide();
-		this.wrapper.show();
-		this.input.val(this.currentValue);
-		this.input.css("width", "4px");
-		this.resizeInput();
-		this.input.focus().select();
-	}
-
-	commit() {
-		if (!this.isEditing) return;
-		this.isEditing = false;
-		const newValue = this.input.val().trim();
-		const effective = newValue || this.initialValue;
-		this.label.text(effective).show();
-		this.wrapper.hide();
-		this.input.val(effective);
-		this.currentValue = effective;
-		if (effective !== this.initialValue) {
-			this.onRename(this.initialValue, effective, this);
-		}
-	}
-
-	cancel() {
-		if (!this.isEditing) return;
-		this.isEditing = false;
-		this.label.text(this.initialValue).show();
-		this.wrapper.hide();
-		this.input.val(this.currentValue);
-		this.input.blur();
-	}
-
-	resizeInput() {
-		const mirror = $("<span>")
-			.addClass("title-input-mirror")
-			.text(this.input.val() || "");
-		this.$widget.append(mirror);
-		const textWidth = mirror.get(0).offsetWidth;
-		mirror.remove();
-		this.input.css("width", Math.max(80, textWidth + 20) + "px");
 	}
 }

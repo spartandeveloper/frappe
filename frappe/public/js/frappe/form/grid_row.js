@@ -596,7 +596,7 @@ export default class GridRow {
 								<input class='form-control column-width my-1 input-xs text-right'
 								style='height: 24px; max-width: 80px; background: var(--bg-color);'
 									value='${cint(d.columns) || docfield.columns}'
-									data-fieldname='${docfield.fieldname}'>
+									data-fieldname='${docfield.fieldname}' style='background-color: var(--modal-bg); display: inline'>
 							</div>
 							<div class='col-2 sticky-col-container' title='${__("Sticky")}' >
 								<input type='checkbox' class='form-control sticky-column'
@@ -744,12 +744,7 @@ export default class GridRow {
 
 			total_colsize += colsize;
 			let txt = this.doc
-				? frappe.format(
-						this._escape_for_format(this.doc[df.fieldname], df),
-						df,
-						null,
-						this.doc
-				  )
+				? frappe.format(this.doc[df.fieldname], df, null, this.doc)
 				: __(df.label, null, df.parent);
 
 			if (this.doc && df.fieldtype === "Select") {
@@ -1190,12 +1185,7 @@ export default class GridRow {
 					let df = this.grid.visible_columns[index][0];
 
 					let txt = this.doc
-						? frappe.format(
-								this._escape_for_format(this.doc[df.fieldname], df),
-								df,
-								null,
-								this.doc
-						  )
+						? frappe.format(this.doc[df.fieldname], df, null, this.doc)
 						: __(df.label, null, df.parent);
 
 					this.refresh_field(df.fieldname, txt);
@@ -1268,12 +1258,6 @@ export default class GridRow {
 			} else if (this.columns_list && this.columns_list.slice(0)[0] === column) {
 				field.$input.attr("data-first-input", 1);
 			}
-			if (df.fieldtype === "Currency") {
-				this.update_currency_symbol_in_grid_input(field, df);
-				field.$input.off("input.grid-currency").on("input.grid-currency", () => {
-					this.update_currency_symbol_in_grid_input(field, df);
-				});
-			}
 		}
 
 		this.set_arrow_keys(field);
@@ -1314,14 +1298,11 @@ export default class GridRow {
 						return false;
 					}
 
-					field.parse_validate_and_set_in_model(field.get_input_value()).then(() => {
-						base.toggle_editable_row();
-						const input = base.columns[fieldname].field.$input;
-						if (input) {
-							input.focus();
-						}
-					});
-
+					base.toggle_editable_row();
+					var input = base.columns[fieldname].field.$input;
+					if (input) {
+						input.focus();
+					}
 					return true;
 				};
 
@@ -1568,23 +1549,6 @@ export default class GridRow {
 			this.grid.grid_pagination.go_to_page(new_page);
 		}
 	}
-	// Escape plain-text field values before passing to frappe.format(), so the formatted
-	// output is safe to inject via .html(). Mirrors the same pre-escaping in base_input.js.
-	_escape_for_format(value, df) {
-		const PLAIN_TEXT_FIELDTYPES = [
-			"Data",
-			"Long Text",
-			"Small Text",
-			"Text",
-			"Password",
-			"MultiSelect",
-		];
-		if (df && PLAIN_TEXT_FIELDTYPES.includes(df.fieldtype)) {
-			return frappe.utils.escape_html(cstr(value));
-		}
-		return value;
-	}
-
 	refresh_field(fieldname, txt) {
 		let fields =
 			this.grid.user_defined_columns && this.grid.user_defined_columns.length > 0
@@ -1597,21 +1561,11 @@ export default class GridRow {
 
 		// format values if no frm
 		if (df && this.doc) {
-			txt = frappe.format(
-				this._escape_for_format(this.doc[fieldname], df),
-				df,
-				null,
-				this.doc
-			);
+			txt = frappe.format(this.doc[fieldname], df, null, this.doc);
 		}
 
 		if (!txt && this.frm) {
-			txt = frappe.format(
-				this._escape_for_format(this.doc[fieldname], df),
-				df,
-				null,
-				this.frm.doc
-			);
+			txt = frappe.format(this.doc[fieldname], df, null, this.frm.doc);
 		}
 
 		// reset static value
@@ -1630,64 +1584,12 @@ export default class GridRow {
 			// - after row removals via customize_form.js on links, actions and states child-tables
 			if (this.doc) field.docname = this.doc.name;
 			field.refresh();
-			if (df && df.fieldtype === "Currency") {
-				this.update_currency_symbol_in_grid_input(field, df);
-			}
 		}
 
 		// in form
 		if (this.grid_form) {
 			this.grid_form.refresh_field(fieldname);
 		}
-	}
-
-	update_currency_symbol_in_grid_input(field, df) {
-		if (!field?.$input || !this.grid?.is_editable?.()) return;
-
-		const currency = frappe.meta.get_field_currency(df, this.doc);
-		const symbol = window.get_currency_symbol(currency);
-
-		// skip if compound symbols like in case of EGP - "£ or ج."
-		if (symbol && (symbol.includes(" or ") || symbol.length > 3)) {
-			return;
-		}
-
-		const show_on_right =
-			cint(frappe.model.get_value(":Currency", currency, "symbol_on_right")) === 1;
-
-		let $wrapper = field.$input.parent();
-		if (!$wrapper.hasClass("grid-currency-input")) {
-			field.$input.wrap('<div class="grid-currency-input"></div>');
-		}
-
-		$wrapper.toggleClass("grid-currency-symbol-right", show_on_right);
-
-		let $prefix = $wrapper.find(".grid-currency-prefix");
-		let $suffix = $wrapper.find(".grid-currency-suffix");
-
-		if (!symbol) {
-			$prefix.remove();
-			$suffix.remove();
-			$wrapper.removeClass("grid-currency-has-value");
-			return;
-		}
-
-		if (show_on_right) {
-			if (!$suffix.length) {
-				$suffix = $('<span class="grid-currency-suffix"></span>').appendTo($wrapper);
-			}
-			$suffix.text(symbol);
-			$prefix.remove();
-		} else {
-			if (!$prefix.length) {
-				$prefix = $('<span class="grid-currency-prefix"></span>').prependTo($wrapper);
-			}
-			$prefix.text(symbol);
-			$suffix.remove();
-		}
-
-		const has_value = /\d/.test(field.$input.val() || "");
-		$wrapper.toggleClass("grid-currency-has-value", has_value);
 	}
 	get_field(fieldname) {
 		let field = this.on_grid_fields_dict[fieldname];

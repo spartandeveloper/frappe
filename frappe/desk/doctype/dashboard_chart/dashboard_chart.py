@@ -1,9 +1,8 @@
 # Copyright (c) 2019, Frappe Technologies and contributors
 # License: MIT. See LICENSE
 
+import datetime
 import json
-from datetime import datetime
-from typing import Any
 
 import frappe
 from frappe import _
@@ -39,7 +38,7 @@ def get_permission_query_conditions(user):
 	report_condition = False
 	module_condition = False
 
-	allowed_doctypes = [frappe.db.escape(doctype) for doctype in get_doctypes_with_read(user)]
+	allowed_doctypes = [frappe.db.escape(doctype) for doctype in frappe.permissions.get_doctypes_with_read()]
 	allowed_reports = [frappe.db.escape(report) for report in DeskViews.get_allowed_report_names(user=user)]
 	allowed_modules = [
 		frappe.db.escape(module.get("module_name")) for module in get_modules_from_all_apps_for_user(user)
@@ -91,16 +90,16 @@ def has_permission(doc, ptype, user):
 @frappe.whitelist()
 @cache_source
 def get(
-	chart_name: str | None = None,
-	chart: str | dict[str, Any] | None = None,
-	no_cache: bool | int | None = None,
-	filters: str | list | dict[str, Any] | None = None,
-	from_date: str | datetime | None = None,
-	to_date: str | datetime | None = None,
-	timespan: str | None = None,
-	time_interval: str | None = None,
-	heatmap_year: str | int | None = None,
-	refresh: bool | int | None = None,
+	chart_name=None,
+	chart=None,
+	no_cache=None,
+	filters=None,
+	from_date=None,
+	to_date=None,
+	timespan=None,
+	time_interval=None,
+	heatmap_year=None,
+	refresh=None,
 ):
 	if chart_name:
 		chart: DashboardChart = frappe.get_doc("Dashboard Chart", chart_name)
@@ -141,7 +140,7 @@ def get(
 
 
 @frappe.whitelist()
-def create_dashboard_chart(args: str | dict[str, Any]):
+def create_dashboard_chart(args):
 	args = frappe.parse_json(args)
 	doc = frappe.new_doc("Dashboard Chart")
 
@@ -158,7 +157,7 @@ def create_dashboard_chart(args: str | dict[str, Any]):
 
 
 @frappe.whitelist()
-def create_report_chart(args: str | dict[str, Any]):
+def create_report_chart(args):
 	doc = create_dashboard_chart(args)
 	args = frappe.parse_json(args)
 	args.chart_name = doc.chart_name
@@ -167,7 +166,7 @@ def create_report_chart(args: str | dict[str, Any]):
 
 
 @frappe.whitelist()
-def add_chart_to_dashboard(args: str | dict[str, Any]):
+def add_chart_to_dashboard(args):
 	args = frappe.parse_json(args)
 
 	dashboard = frappe.get_doc("Dashboard", args.dashboard)
@@ -220,7 +219,7 @@ def get_chart_config(chart, filters, timespan, timegrain, from_date, to_date):
 			else get_period(r[0], timegrain)
 			for r in result
 		],
-		"datasets": [{"name": _(chart.name), "values": [r[1] for r in result]}],
+		"datasets": [{"name": chart.name, "values": [r[1] for r in result]}],
 	}
 
 
@@ -296,7 +295,7 @@ def get_group_by_chart_config(chart, filters) -> dict | None:
 	if data:
 		return {
 			"labels": [item.name for item in data],
-			"datasets": [{"name": _(chart.name), "values": [item["count"] for item in data]}],
+			"datasets": [{"name": chart.name, "values": [item["count"] for item in data]}],
 		}
 	return None
 
@@ -330,9 +329,7 @@ def get_result(data, timegrain, from_date, to_date, chart_type):
 
 @frappe.whitelist()
 @frappe.validate_and_sanitize_search_inputs
-def get_charts_for_user(
-	doctype: str, txt: str, searchfield: str, start: int, page_len: int, filters: str | list | dict[str, Any]
-):
+def get_charts_for_user(doctype, txt, searchfield, start, page_len, filters):
 	or_filters = {"owner": frappe.session.user, "is_public": 1}
 	return frappe.db.get_list(
 		"Dashboard Chart", fields=["name"], filters=filters, or_filters=or_filters, as_list=1
@@ -340,8 +337,6 @@ def get_charts_for_user(
 
 
 class DashboardChart(Document):
-	_DOCTYPE_NAME = "Dashboard Chart"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 

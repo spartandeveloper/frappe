@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import frappe
 from frappe import _
@@ -43,7 +43,7 @@ def get_workflow_name(doctype):
 
 @frappe.whitelist()
 def get_transitions(
-	doc: Document | str | dict, workflow: Workflow | None = None, raise_exception: bool = False
+	doc: Document | str | dict, workflow: Workflow = None, raise_exception: bool = False
 ) -> list[dict]:
 	"""Return list of possible transitions for the given doc"""
 	from frappe.model.document import Document
@@ -117,7 +117,7 @@ def evaluate_workflow_value(value, evaluate_as_expression, doc):
 
 
 @frappe.whitelist()
-def apply_workflow(doc: Document | str | dict, action: str):
+def apply_workflow(doc, action):
 	"""Allow workflow action on the current doc"""
 	doc = frappe.get_doc(frappe.parse_json(doc))
 	doc.load_from_db()
@@ -218,10 +218,6 @@ def apply_workflow(doc: Document | str | dict, action: str):
 	elif doc.docstatus.is_submitted() and new_docstatus.is_submitted():
 		doc.save()
 	elif doc.docstatus.is_submitted() and new_docstatus.is_cancelled():
-		if doc.meta.queue_in_background and not is_scheduler_inactive():
-			queue_submission(doc, "Cancel")
-			return
-
 		doc.cancel()
 	else:
 		frappe.throw(_("Illegal Document Status for {0}").format(next_state.state))
@@ -232,7 +228,7 @@ def apply_workflow(doc: Document | str | dict, action: str):
 
 
 @frappe.whitelist()
-def can_cancel_document(doctype: str):
+def can_cancel_document(doctype):
 	workflow = get_workflow(doctype)
 	cancelling_states = [s.state for s in workflow.states if s.doc_status == "2"]
 	if not cancelling_states:
@@ -316,7 +312,7 @@ def get_workflow_field_value(workflow_name, field):
 
 
 @frappe.whitelist()
-def bulk_workflow_approval(docnames: str, doctype: str, action: str):
+def bulk_workflow_approval(docnames, doctype, action):
 	docnames = json.loads(docnames)
 	if len(docnames) < 20:
 		_bulk_workflow_action(docnames, doctype, action)
@@ -411,7 +407,7 @@ def print_workflow_log(messages, title, doctype, indicator):
 
 
 @frappe.whitelist()
-def get_common_transition_actions(docs: str | list[dict[str, Any]], doctype: str):
+def get_common_transition_actions(docs, doctype):
 	common_actions = []
 	if isinstance(docs, str):
 		docs = json.loads(docs)

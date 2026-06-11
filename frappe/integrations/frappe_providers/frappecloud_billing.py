@@ -1,5 +1,3 @@
-from typing import Any
-
 import requests
 
 import frappe
@@ -14,7 +12,7 @@ def get_base_url():
 
 
 def get_site_login_url():
-	return f"{get_base_url()}/dashboard/login"
+	return f"{get_base_url()}/dashboard/site-login"
 
 
 def get_site_name():
@@ -69,7 +67,7 @@ def current_site_info():
 
 
 @frappe.whitelist()
-def api(method: str, data: str | dict[str, Any] | None = None):
+def api(method, data=None):
 	if data is None:
 		data = {}
 	request = requests.post(

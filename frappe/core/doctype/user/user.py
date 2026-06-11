@@ -4,8 +4,7 @@
 import re
 from collections.abc import Iterable
 from datetime import timedelta
-from functools import cached_property, lru_cache
-from typing import Any
+from functools import cached_property
 
 import frappe
 import frappe.defaults
@@ -37,7 +36,7 @@ from frappe.utils import (
 )
 from frappe.utils.data import sha256_hash
 from frappe.utils.html_utils import sanitize_html
-from frappe.utils.password import check_password, get_password_reset_limit, is_password_reused
+from frappe.utils.password import check_password, get_password_reset_limit
 from frappe.utils.password import update_password as _update_password
 from frappe.utils.user import get_system_managers
 from frappe.website.utils import get_home_page, is_signup_disabled
@@ -57,8 +56,6 @@ desk_properties = (
 
 
 class User(Document):
-	_DOCTYPE_NAME = "User"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -78,6 +75,7 @@ class User(Document):
 		allowed_in_mentions: DF.Check
 		api_key: DF.Data | None
 		api_secret: DF.Password | None
+		banner_image: DF.AttachImage | None
 		bio: DF.SmallText | None
 		birth_date: DF.Date | None
 		block_modules: DF.Table[BlockModule]
@@ -569,9 +567,6 @@ class User(Document):
 
 	def send_login_mail(self, subject, template, add_args, now=None, custom_template=None):
 		"""send mail with login details"""
-		if not self.enabled:
-			return
-
 		from frappe.utils import get_url
 		from frappe.utils.user import get_user_fullname
 
@@ -662,16 +657,18 @@ class User(Document):
 		frappe.db.delete("List Filter", {"for_user": self.name})
 
 		# Remove user from Note's Seen By table
-		seen_notes = frappe.get_docs("Note", filters=[["Note Seen By", "user", "=", self.name]])
-		for note in seen_notes:
+		seen_notes = frappe.get_all("Note", filters=[["Note Seen By", "user", "=", self.name]], pluck="name")
+		for note_id in seen_notes:
+			note = frappe.get_doc("Note", note_id)
 			for row in note.seen_by:
 				if row.user == self.name:
 					note.remove(row)
 			note.save(ignore_permissions=True)
 
 		# Unlink user from all of its invitation docs
-		invites = frappe.get_docs("User Invitation", filters={"email": self.name})
-		for invite_doc in invites:
+		invites = frappe.db.get_all("User Invitation", filters={"email": self.name}, pluck="name")
+		for invite in invites:
+			invite_doc = frappe.get_doc("User Invitation", invite)
 			invite_doc.user = None
 			invite_doc.save(ignore_permissions=True)
 
@@ -906,14 +903,9 @@ class User(Document):
 
 @frappe.whitelist()
 def get_timezones():
-	return {"timezones": _get_timezones()}
+	import zoneinfo
 
-
-@lru_cache(maxsize=1)
-def _get_timezones():
-	import pytz
-
-	return sorted(pytz.common_timezones)
+	return {"timezones": zoneinfo.available_timezones()}
 
 
 @frappe.whitelist()
@@ -941,7 +933,13 @@ def get_all_roles():
 
 
 @frappe.whitelist()
-def get_perm_info(role: str):
+def get_roles(arg=None):
+	"""get roles for a user"""
+	return frappe.get_roles(frappe.form_dict.get("uid", frappe.session.user))
+
+
+@frappe.whitelist()
+def get_perm_info(role):
 	"""get permission info"""
 	from frappe.permissions import get_all_perms
 
@@ -977,14 +975,6 @@ def update_password(
 	else:
 		user = res["user"]
 
-	if is_password_reused(user, new_password):
-		frappe.throw(
-			_(
-				"New password cannot be the same as your current password. Please choose a different password."
-			),
-			title=_("Invalid Password"),
-		)
-
 	logout_all_sessions = cint(logout_all_sessions) or frappe.get_system_settings("logout_on_password_reset")
 	_update_password(user, new_password, logout_all_sessions=cint(logout_all_sessions))
 
@@ -1010,9 +1000,7 @@ def update_password(
 
 
 @frappe.whitelist(allow_guest=True)
-def test_password_strength(
-	new_password: str, key: str | None = None, old_password: str | None = None, user_data: tuple | None = None
-):
+def test_password_strength(new_password: str, key=None, old_password=None, user_data: tuple | None = None):
 	from frappe.utils.password_strength import test_password_strength as _test_password_strength
 
 	if key is not None or old_password is not None:
@@ -1118,7 +1106,7 @@ def reset_user_data(user):
 
 
 @frappe.whitelist(methods=["POST"])
-def verify_password(password: str):
+def verify_password(password):
 	frappe.local.login_manager.check_password(frappe.session.user, password)
 
 
@@ -1205,18 +1193,9 @@ def reset_password(user: str) -> None:
 	)
 
 
-@frappe.whitelist(methods=["POST"])
-def change_password(user: str, new_password: str, logout_all_sessions: int = 1) -> None:
-	user_doc: User = frappe.get_doc("User", user)
-	user_doc.check_permission("write")
-	user_doc.new_password = new_password
-	user_doc.logout_all_sessions = logout_all_sessions
-	user_doc.save()
-
-
 @frappe.whitelist()
 @frappe.validate_and_sanitize_search_inputs
-def user_query(doctype: str, txt: str, searchfield: str, start: int, page_len: int, filters: dict[str, Any]):
+def user_query(doctype, txt, searchfield, start, page_len, filters):
 	doctype = "User"
 
 	list_filters = {
@@ -1491,7 +1470,7 @@ def generate_keys(user: str):
 
 
 @frappe.whitelist()
-def switch_theme(theme: str):
+def switch_theme(theme):
 	if theme in ["Dark", "Light", "Automatic"]:
 		frappe.db.set_value("User", frappe.session.user, "desk_theme", theme)
 

@@ -17,8 +17,6 @@ from frappe.utils import strip_html
 
 
 class Workspace(Document):
-	_DOCTYPE_NAME = "Workspace"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -338,7 +336,7 @@ def new_page(new_page: str):
 
 
 @frappe.whitelist()
-def save_page(name: str, public: str | int, new_widgets: str, blocks: str):
+def save_page(name, public, new_widgets, blocks):
 	public = frappe.parse_json(public)
 
 	doc = frappe.get_doc("Workspace", name)
@@ -360,7 +358,7 @@ def save_page(name: str, public: str | int, new_widgets: str, blocks: str):
 
 
 @frappe.whitelist()
-def update_page(name: str, title: str, icon: str, indicator_color: str, parent: str, public: str | int):
+def update_page(name, title, icon, indicator_color, parent, public):
 	public = frappe.parse_json(public)
 	doc = frappe.get_doc("Workspace", name)
 

@@ -7,8 +7,6 @@ from frappe.model.document import Document
 
 
 class NetworkPrinterSettings(Document):
-	_DOCTYPE_NAME = "Network Printer Settings"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -23,7 +21,7 @@ class NetworkPrinterSettings(Document):
 	# end: auto-generated types
 
 	@frappe.whitelist()
-	def get_printers_list(self):
+	def get_printers_list(self, ip="127.0.0.1", port=631):
 		printer_list = []
 		try:
 			import cups

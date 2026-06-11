@@ -1,7 +1,5 @@
 # Copyright (c) 2021, Frappe Technologies and contributors
 # License: MIT. See LICENSE
-from typing import Any
-
 from tenacity import retry, retry_if_exception_type, stop_after_attempt
 
 import frappe
@@ -10,8 +8,6 @@ from frappe.utils import cstr
 
 
 class AccessLog(Document):
-	_DOCTYPE_NAME = "Access Log"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -49,14 +45,14 @@ class AccessLog(Document):
 	reraise=True,
 )
 def make_access_log(
-	doctype: str | None = None,
-	document: str | int | None = None,
-	method: str | None = None,
-	file_type: str | None = None,
-	report_name: str | None = None,
-	filters: str | list | dict[str, Any] | None = None,
-	page: str | None = None,
-	columns: str | None = None,
+	doctype=None,
+	document=None,
+	method=None,
+	file_type=None,
+	report_name=None,
+	filters=None,
+	page=None,
+	columns=None,
 ):
 	access_log = frappe.get_doc(
 		{

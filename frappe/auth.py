@@ -127,7 +127,7 @@ class LoginManager:
 		self.full_name = None
 		self.user_type = None
 
-		if frappe.local.request.path == "/api/method/login":
+		if frappe.local.form_dict.get("cmd") == "login" or frappe.local.request.path == "/api/method/login":
 			if self.login() is False:
 				return
 			self.resume = False
@@ -178,12 +178,9 @@ class LoginManager:
 		self.set_user_info()
 
 	def get_user_info(self):
-		result = frappe.get_cached_value(
+		self.info = frappe.get_cached_value(
 			"User", self.user, ["user_type", "first_name", "last_name", "user_image"], as_dict=1
 		)
-		if result is None:
-			frappe.throw(_("User does not exist"), frappe.DoesNotExistError)
-		self.info = result
 		self.user_type = self.info.user_type
 
 	def setup_boot_cache(self):
@@ -255,11 +252,7 @@ class LoginManager:
 		):
 			return
 
-		clear_sessions(
-			frappe.session.user,
-			keep_current=True,
-			force=frappe.session.user != "Administrator",
-		)
+		clear_sessions(frappe.session.user, keep_current=True)
 
 	def authenticate(self, user: str | None = None, pwd: str | None = None):
 		from frappe.core.doctype.user.user import User
@@ -685,10 +678,7 @@ def validate_oauth(authorization_header):
 			uri, http_method, body, headers, required_scopes
 		)
 		if valid:
-			user = frappe.db.get_value("OAuth Bearer Token", token, "user")
-			if not frappe.db.get_value("User", user, "enabled"):
-				frappe.throw(_("User {0} is disabled").format(user), frappe.AuthenticationError)
-			frappe.set_user(user)
+			frappe.set_user(frappe.db.get_value("OAuth Bearer Token", token, "user"))
 			frappe.local.form_dict = form_dict
 	except AttributeError:
 		pass

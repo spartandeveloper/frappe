@@ -21,8 +21,6 @@ WEBHOOK_SECRET_HEADER = "X-Frappe-Webhook-Signature"
 
 
 class Webhook(Document):
-	_DOCTYPE_NAME = "Webhook"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -122,7 +120,7 @@ class Webhook(Document):
 				frappe.throw(_("Invalid Webhook Secret"))
 
 	@frappe.whitelist()
-	def preview_meets_condition(self, preview_document: str):
+	def preview_meets_condition(self, preview_document):
 		if not self.condition:
 			return _("Yes")
 		try:
@@ -134,7 +132,7 @@ class Webhook(Document):
 		return _("Yes") if met_condition else _("No")
 
 	@frappe.whitelist()
-	def preview_request_body(self, preview_document: str):
+	def preview_request_body(self, preview_document):
 		try:
 			doc = frappe.get_cached_doc(self.webhook_doctype, preview_document)
 			return frappe.as_json(get_webhook_data(doc, self))

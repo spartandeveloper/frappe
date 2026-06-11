@@ -45,23 +45,13 @@ frappe.ui.Page = class Page {
 		this.add_main_section();
 		this.setup_scroll_handler();
 		this.setup_main_sidebar_toggle();
-		this.setup_awesomebar();
+		this.setup_mobile_awesomebar();
 	}
 
-	setup_awesomebar() {
-		if (frappe.boot.desk_settings.search_bar) {
+	setup_mobile_awesomebar() {
+		if (frappe.boot.desk_settings.search_bar && frappe.is_mobile()) {
 			let awesome_bar = new frappe.search.AwesomeBar();
 			awesome_bar.setup(".navbar-modal-search-mobile");
-			frappe.app.awesome_bar = awesome_bar;
-			frappe.search.utils.make_function_searchable(
-				frappe.utils.generate_tracking_url,
-				__("Generate Tracking URL")
-			);
-			if (frappe.model.can_read("RQ Job")) {
-				frappe.search.utils.make_function_searchable(function () {
-					frappe.set_route("List", "RQ Job");
-				}, __("Background Jobs"));
-			}
 		}
 	}
 
@@ -592,14 +582,10 @@ frappe.ui.Page = class Page {
 	}
 
 	set_inner_btn_group_as_primary(label) {
-		const group = this.get_or_add_inner_group_button(label);
-		const dropdown_items = group.find(".dropdown-menu .dropdown-item");
-
-		if (dropdown_items.length > 0) {
-			group.find("button").removeClass("btn-default").addClass("btn-primary");
-		} else {
-			group.toggleClass("hide", true);
-		}
+		this.get_or_add_inner_group_button(label)
+			.find("button")
+			.removeClass("btn-default")
+			.addClass("btn-primary");
 	}
 
 	btn_disable_enable(btn, response) {

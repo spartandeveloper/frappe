@@ -51,8 +51,6 @@ def cache_email_account(cache_name):
 
 
 class EmailAccount(Document):
-	_DOCTYPE_NAME = "Email Account"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -896,14 +894,7 @@ class EmailAccount(Document):
 
 
 @frappe.whitelist()
-def get_append_to(
-	doctype: str | None = None,
-	txt: str | None = None,
-	searchfield: str | None = None,
-	start: int | None = None,
-	page_len: int | None = None,
-	filters: list | dict | str | None = None,
-):
+def get_append_to(doctype=None, txt=None, searchfield=None, start=None, page_len=None, filters=None):
 	txt = txt if txt else ""
 
 	filters = {"istable": 0, "issingle": 0, "email_append_to": 1}

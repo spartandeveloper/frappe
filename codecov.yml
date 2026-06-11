@@ -20,14 +20,18 @@ coverage:
           - server
 
 comment:
-  layout: "condensed_header, condensed_files"
-  hide_project_coverage: true
-  require_changes: "coverage_drop OR uncovered_patch"
+  layout: "diff, flags"
+  require_changes: true
+  show_critical_paths: true
 
 flags:
   server:
     paths:
       - "**/*.py"
+    carryforward: true
+  ui-tests:
+    paths:
+      - "**/*.js"
     carryforward: true
   server-ui:
     paths:

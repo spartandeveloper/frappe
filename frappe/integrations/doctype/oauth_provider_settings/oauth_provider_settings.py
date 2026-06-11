@@ -7,8 +7,6 @@ from frappe.model.document import Document
 
 
 class OAuthProviderSettings(Document):
-	_DOCTYPE_NAME = "OAuth Provider Settings"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 

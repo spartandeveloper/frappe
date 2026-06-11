@@ -11,8 +11,6 @@ from frappe.utils.modules import get_modules_from_app
 
 
 class UserType(Document):
-	_DOCTYPE_NAME = "User Type"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -189,9 +187,7 @@ def get_non_standard_user_types():
 
 @frappe.whitelist()
 @frappe.validate_and_sanitize_search_inputs
-def get_user_linked_doctypes(
-	doctype: str, txt: str, searchfield: str, start: int, page_len: int, filters: dict | list | str
-):
+def get_user_linked_doctypes(doctype, txt, searchfield, start, page_len, filters):
 	modules = [d.get("module_name") for d in get_modules_from_app("frappe")]
 
 	filters = [
@@ -227,7 +223,7 @@ def get_user_linked_doctypes(
 
 
 @frappe.whitelist()
-def get_user_id(parent: str):
+def get_user_id(parent):
 	data = (
 		frappe.get_all(
 			"DocField",

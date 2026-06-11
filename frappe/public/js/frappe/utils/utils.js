@@ -243,12 +243,6 @@ Object.assign(frappe.utils, {
 		return String(txt).replace(/[&<>"'`=]/g, (char) => escape_html_mapping[char] || char);
 	},
 
-	// Escape text and wrap in <strong> — use this instead of String.prototype.bold()
-	// so user-supplied values are safely escaped before being injected into HTML.
-	bold: function (txt) {
-		return `<strong>${frappe.utils.escape_html(cstr(txt))}</strong>`;
-	},
-
 	unescape_html: function (txt) {
 		let unescape_html_mapping = {
 			"&amp;": "&",
@@ -303,18 +297,7 @@ Object.assign(frappe.utils, {
 		return content.html();
 	},
 	scroll_page_to_top() {
-		const $container = $(".main-section");
-		$container.animate(
-			{ scrollTop: 0 },
-			{
-				duration: 300,
-				easing: "swing",
-				complete: function () {
-					// Ensure we're at the top
-					$container.scrollTop(0);
-				},
-			}
-		);
+		$(".main-section").scrollTop(0);
 	},
 	scroll_to: function (
 		element,
@@ -334,7 +317,7 @@ Object.assign(frappe.utils, {
 			scroll_top =
 				typeof element == "number"
 					? element - cint(additional_offset)
-					: this.get_scroll_position(element, additional_offset, element_to_be_scrolled);
+					: this.get_scroll_position(element, additional_offset);
 		}
 
 		if (scroll_top < 0) {
@@ -372,33 +355,10 @@ Object.assign(frappe.utils, {
 			element_to_be_scrolled.scrollTop(scroll_top);
 		}
 	},
-	get_scroll_position: function (element, additional_offset, element_to_be_scrolled) {
-		const get_offset_relative_to_container = () => {
-			let offset = 0;
-
-			let el = element instanceof HTMLElement ? element : element[0];
-			const container = element_to_be_scrolled ? element_to_be_scrolled[0] : null;
-
-			while (el && el !== container && el.offsetParent) {
-				offset += el.offsetTop;
-				el = el.offsetParent;
-			}
-
-			return offset;
-		};
-
-		const get_header_offset = () => {
-			const navbar_height = $(".navbar").height() || 0;
-			const page_head_height = $(".page-head:visible").height() || 0;
-			const tabs_container_height = $(".form-tabs-list:visible").height() || 0;
-
-			return navbar_height + page_head_height + tabs_container_height;
-		};
-
-		const element_offset_top = get_offset_relative_to_container();
-		const header_offset = get_header_offset();
-
-		return element_offset_top - header_offset - cint(additional_offset);
+	get_scroll_position: function (element, additional_offset) {
+		let header_offset =
+			$(".navbar").height() + $(".page-head:visible").height() || $(".navbar").height();
+		return $(element).offset().top - header_offset - cint(additional_offset);
 	},
 	filter_dict: function (dict, filters) {
 		var ret = [];

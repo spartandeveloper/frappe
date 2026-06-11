@@ -1,15 +1,11 @@
 # Copyright (c) 2020, Frappe Technologies and contributors
 # License: MIT. See LICENSE
 
-from typing import Any
-
 import frappe
 from frappe.model.document import Document
 
 
 class ListViewSettings(Document):
-	_DOCTYPE_NAME = "List View Settings"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -33,9 +29,7 @@ class ListViewSettings(Document):
 
 
 @frappe.whitelist()
-def save_listview_settings(
-	doctype: str, listview_settings: str | dict[str, Any], removed_listview_fields: str | list[str]
-):
+def save_listview_settings(doctype, listview_settings, removed_listview_fields):
 	listview_settings = frappe.parse_json(listview_settings)
 	removed_listview_fields = frappe.parse_json(removed_listview_fields)
 
@@ -93,7 +87,7 @@ def set_in_list_view_property(doctype, field, value):
 
 
 @frappe.whitelist()
-def get_default_listview_fields(doctype: str):
+def get_default_listview_fields(doctype):
 	meta = frappe.get_meta(doctype)
 	path = frappe.get_module_path(
 		frappe.scrub(meta.module), "doctype", frappe.scrub(meta.name), frappe.scrub(meta.name) + ".json"

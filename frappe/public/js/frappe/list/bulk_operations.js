@@ -465,7 +465,9 @@ export default class BulkOperations {
 			primary_action: () => {
 				let args = dialog.get_values();
 				if (args && args.tags) {
-					return frappe.call({
+					dialog.set_message("Adding Tags...");
+
+					frappe.call({
 						method: "frappe.desk.doctype.tag.tag.add_tags",
 						args: {
 							tags: args.tags,
@@ -487,9 +489,7 @@ export default class BulkOperations {
 		frappe.require("data_import_tools.bundle.js", () => {
 			const data_exporter = new frappe.data_import.DataExporter(
 				doctype,
-				"Insert New Records",
-				"CSV",
-				true
+				"Insert New Records"
 			);
 			data_exporter.dialog.set_value("export_records", "by_filter");
 			data_exporter.filter_group.add_filters_to_filter_group([

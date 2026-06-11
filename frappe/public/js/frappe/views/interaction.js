@@ -17,7 +17,7 @@ frappe.views.InteractionComposer = class InteractionComposer {
 			fields: me.get_fields(),
 			primary_action_label: __("Create"),
 			primary_action: function () {
-				return me.create_action();
+				me.create_action();
 			},
 		});
 
@@ -151,15 +151,15 @@ frappe.views.InteractionComposer = class InteractionComposer {
 		}
 
 		$(
-			"<h5 class='text-muted add-attachment' style='margin-top: 12px; cursor:pointer;'>" +
+			"<h6 class='text-muted add-attachment' style='margin-top: 12px; cursor:pointer;'>" +
 				__("Select Attachments") +
-				`</h5><div class='attach-list'></div>\
-			<button class='btn btn-sm btn-default add-more-attachments'>
-				${frappe.utils.icon("plus", "sm")}
-				${__("Add Attachment")}
-			</button>`
+				"</h6><div class='attach-list'></div>\
+			<p class='add-more-attachments'>\
+			<a class='text-muted small'><i class='octicon octicon-plus' style='font-size: 12px'></i> " +
+				__("Add Attachment") +
+				"</a></p>"
 		).appendTo(attach.empty());
-		attach.find(".add-more-attachments").on("click", () => new frappe.ui.FileUploader(args));
+		attach.find(".add-more-attachments a").on("click", () => new frappe.ui.FileUploader(args));
 		this.render_attach();
 	}
 

@@ -1,7 +1,7 @@
 # Copyright (c) 2018, Frappe Technologies Pvt. Ltd. and contributors
 # License: MIT. See LICENSE
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from dateutil.relativedelta import relativedelta
 
@@ -42,8 +42,6 @@ week_map = {
 
 
 class AutoRepeat(Document):
-	_DOCTYPE_NAME = "Auto Repeat"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -558,13 +556,7 @@ def get_auto_repeat_entries(date=None):
 
 
 @frappe.whitelist()
-def make_auto_repeat(
-	doctype: str,
-	docname: str | int,
-	frequency: str = "Daily",
-	start_date: str | datetime | None = None,
-	end_date: str | datetime | None = None,
-):
+def make_auto_repeat(doctype, docname, frequency="Daily", start_date=None, end_date=None):
 	if not start_date:
 		start_date = getdate(today())
 	doc = frappe.new_doc("Auto Repeat")
@@ -581,9 +573,7 @@ def make_auto_repeat(
 # method for reference_doctype filter
 @frappe.whitelist()
 @frappe.validate_and_sanitize_search_inputs
-def get_auto_repeat_doctypes(
-	doctype: str, txt: str, searchfield: str, start: int, page_len: int, filters: str | dict | list
-):
+def get_auto_repeat_doctypes(doctype, txt, searchfield, start, page_len, filters):
 	res = frappe.get_all(
 		"Property Setter",
 		{

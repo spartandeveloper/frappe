@@ -9,8 +9,6 @@ from frappe.model.document import Document
 
 
 class KanbanBoard(Document):
-	_DOCTYPE_NAME = "Kanban Board"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -68,7 +66,7 @@ def has_permission(doc, ptype, user):
 
 
 @frappe.whitelist()
-def get_kanban_boards(doctype: str):
+def get_kanban_boards(doctype):
 	"""Get Kanban Boards for doctype to show in List View"""
 	return frappe.get_list(
 		"Kanban Board",
@@ -78,7 +76,7 @@ def get_kanban_boards(doctype: str):
 
 
 @frappe.whitelist()
-def add_column(board_name: str, column_title: str):
+def add_column(board_name, column_title):
 	"""Adds new column to Kanban Board"""
 	doc = frappe.get_doc("Kanban Board", board_name)
 	for col in doc.columns:
@@ -91,7 +89,7 @@ def add_column(board_name: str, column_title: str):
 
 
 @frappe.whitelist()
-def archive_restore_column(board_name: str, column_title: str, status: str):
+def archive_restore_column(board_name, column_title, status):
 	"""Set column's status to status"""
 	doc = frappe.get_doc("Kanban Board", board_name)
 	for col in doc.columns:
@@ -103,7 +101,7 @@ def archive_restore_column(board_name: str, column_title: str, status: str):
 
 
 @frappe.whitelist()
-def update_order(board_name: str, order: str):
+def update_order(board_name, order):
 	"""Save the order of cards in columns"""
 	board = frappe.get_doc("Kanban Board", board_name)
 	doctype = board.reference_doctype
@@ -131,14 +129,7 @@ def update_order(board_name: str, order: str):
 
 
 @frappe.whitelist()
-def update_order_for_single_card(
-	board_name: str,
-	docname: str,
-	from_colname: str,
-	to_colname: str,
-	old_index: str | int,
-	new_index: str | int,
-):
+def update_order_for_single_card(board_name, docname, from_colname, to_colname, old_index, new_index):
 	"""Save the order of cards in columns"""
 	board = frappe.get_doc("Kanban Board", board_name)
 	doctype = board.reference_doctype
@@ -180,7 +171,7 @@ def get_kanban_column_order_and_index(board, colname):
 
 
 @frappe.whitelist()
-def add_card(board_name: str, docname: str, colname: str):
+def add_card(board_name, docname, colname):
 	board = frappe.get_doc("Kanban Board", board_name)
 
 	frappe.has_permission(board.reference_doctype, "write", throw=True)
@@ -194,7 +185,7 @@ def add_card(board_name: str, docname: str, colname: str):
 
 
 @frappe.whitelist()
-def quick_kanban_board(doctype: str, board_name: str, field_name: str, project: str | None = None):
+def quick_kanban_board(doctype, board_name, field_name, project=None):
 	"""Create new KanbanBoard quickly with default options"""
 
 	doc = frappe.new_doc("Kanban Board")
@@ -237,7 +228,7 @@ def get_order_for_column(board, colname):
 
 
 @frappe.whitelist()
-def update_column_order(board_name: str, order: str):
+def update_column_order(board_name, order):
 	"""Set the order of columns in Kanban Board"""
 	board = frappe.get_doc("Kanban Board", board_name)
 	order = json.loads(order)
@@ -269,7 +260,7 @@ def update_column_order(board_name: str, order: str):
 
 
 @frappe.whitelist()
-def set_indicator(board_name: str, column_name: str, indicator: str):
+def set_indicator(board_name, column_name, indicator):
 	"""Set the indicator color of column"""
 	board = frappe.get_doc("Kanban Board", board_name)
 

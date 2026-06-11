@@ -4,7 +4,6 @@ import csv
 import json
 from csv import Sniffer
 from io import StringIO
-from typing import Any
 
 import requests
 
@@ -39,7 +38,7 @@ def read_csv_content_from_attached_file(doc):
 		)
 
 
-def read_csv_content(fcontent, use_sniffer: bool = False, delimiter: str | None = None):
+def read_csv_content(fcontent, use_sniffer: bool = False):
 	if not isinstance(fcontent, str):
 		decoded = False
 		for encoding in FILE_ENCODING_OPTIONS:
@@ -60,10 +59,7 @@ def read_csv_content(fcontent, use_sniffer: bool = False, delimiter: str | None 
 	content = [frappe.safe_decode(line) for line in fcontent.splitlines(True)]
 	dialect = csv.get_dialect("excel")
 
-	if delimiter:
-		dialect = csv.excel()
-		dialect.delimiter = delimiter
-	elif use_sniffer:
+	if use_sniffer:
 		sniffer = Sniffer()
 		# Don't need to use whole csv, if more than 20 rows, use just first 20
 		sample_content = content[:20] if len(content) > 20 else content
@@ -108,7 +104,7 @@ def read_csv_content(fcontent, use_sniffer: bool = False, delimiter: str | None 
 
 
 @frappe.whitelist()
-def send_csv_to_client(args: str | dict[str, Any]):
+def send_csv_to_client(args):
 	if isinstance(args, str):
 		args = json.loads(args)
 

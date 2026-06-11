@@ -1,8 +1,6 @@
 # Copyright (c) 2015, Frappe Technologies Pvt. Ltd. and Contributors
 # License: MIT. See LICENSE
 
-from datetime import datetime
-
 import frappe
 from frappe import _
 from frappe.desk.form.utils import get_pdf_link
@@ -26,8 +24,6 @@ from frappe.utils.verified_command import get_signed_params, verify_request
 
 
 class WorkflowAction(Document):
-	_DOCTYPE_NAME = "Workflow Action"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -131,14 +127,7 @@ def process_workflow_actions(doc, state):
 
 
 @frappe.whitelist(allow_guest=True)
-def apply_action(
-	action: str,
-	doctype: str,
-	docname: str | int,
-	current_state: str,
-	user: str | None = None,
-	last_modified: str | datetime | None = None,
-):
+def apply_action(action, doctype, docname, current_state, user=None, last_modified=None):
 	if not verify_request():
 		return
 
@@ -158,7 +147,7 @@ def apply_action(
 
 
 @frappe.whitelist(allow_guest=True)
-def confirm_action(doctype: str, docname: str | int, user: str, action: str):
+def confirm_action(doctype, docname, user, action):
 	if not verify_request():
 		return
 

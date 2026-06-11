@@ -162,12 +162,6 @@
 				left: 100%;
 			}
 		}
-
-		.dropdown-background-tasks {
-			.background-tasks-list {
-				left: 100%;
-			}
-		}
 	}
 }
 
@@ -204,10 +198,6 @@
 
 			.sidebar-user-button {
 				border-radius: var(--border-radius-sm);
-
-				&.user-menu-active {
-					@include hover-mixin();
-				}
 			}
 		}
 	}
@@ -235,9 +225,10 @@
 			overflow: hidden;
 			transition-property: none;
 			.standard-items-sections {
-				.dropdown-notifications .notifications-list,
-				.dropdown-background-tasks .background-tasks-list {
-					left: 0;
+				.dropdown-notifications {
+					.notifications-list {
+						left: 0;
+					}
 				}
 			}
 		}

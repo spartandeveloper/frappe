@@ -22,16 +22,15 @@ def get_context(context):
 	else:
 		query_options = ["Sales", "Support", "General"]
 
-	out = {}
+	out = {"query_options": query_options, "parents": [{"name": _("Home"), "route": "/"}]}
 	out.update(doc.as_dict())
-	out.update({"query_options": query_options, "parents": [{"name": _("Home"), "route": "/"}]})
 
 	return out
 
 
 @frappe.whitelist(allow_guest=True)
 @rate_limit(limit=1000, seconds=60 * 60)
-def send_message(sender: str, message: str, subject: str = "Website Query"):
+def send_message(sender, message, subject="Website Query"):
 	doc = frappe.get_doc("Contact Us Settings", "Contact Us Settings")
 	if doc.is_disabled:
 		return

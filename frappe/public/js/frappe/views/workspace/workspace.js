@@ -175,48 +175,76 @@ frappe.views.Workspace = class Workspace {
 			this._page = current_page;
 			const me = this;
 			let header_dropdown = `${__(this._page.name)}`;
-			frappe.breadcrumbs.add({
-				type: "Custom",
-				label: header_dropdown,
-				route: "#",
-			});
-			if (!this.add_workspace_controls) {
-				this.workspace_actions_button = this.page.add_action_icon("ellipsis", "", "");
-
-				$(this.workspace_actions_button).removeAttr("data-original-title");
-				$(this.workspace_actions_button).removeClass("btn-default");
-				frappe.ui.create_menu({
-					parent: $(this.workspace_actions_button),
-					open_on_left: true,
-					size: "fit-content",
-					menu_items: [
-						{
-							label: "Edit",
-							icon: "edit",
-							onClick: async () => {
-								if (!this.editor || !this.editor.readOnly) return;
-								this.is_read_only = false;
-								await this.editor.readOnly.toggle();
-								this.editor.isReady.then(() => {
-									this.setup_customization_buttons(this._page);
-									this.make_blocks_sortable();
-								});
-							},
-							condition: () => {
-								return current_page.is_editable;
-							},
-						},
-						{
-							label: "New",
-							icon: "add",
-							onClick: () => this.initialize_new_page(),
-							condition: () => {
-								return this.has_create_access;
-							},
-						},
-					],
+			let menu_items = [
+				{
+					label: "Edit",
+					icon: "edit",
+					onClick: async () => {
+						if (!this.editor || !this.editor.readOnly) return;
+						this.is_read_only = false;
+						await this.editor.readOnly.toggle();
+						this.editor.isReady.then(() => {
+							this.setup_customization_buttons(this._page);
+							this.make_blocks_sortable();
+						});
+					},
+					condition: () => {
+						return current_page.is_editable;
+					},
+				},
+				{
+					label: "New",
+					icon: "plus",
+					onClick: function () {
+						me.initialize_new_page(true);
+					},
+					condition: () => {
+						return me.has_create_access;
+					},
+				},
+			];
+			if (frappe.is_mobile()) {
+				frappe.breadcrumbs.add({
+					type: "Custom",
+					label: header_dropdown + `${frappe.utils.icon("chevron-down")}`,
+					route: "#",
+					menu_items: menu_items,
 				});
-				this.add_workspace_controls = true;
+			} else {
+				frappe.breadcrumbs.add({
+					type: "Custom",
+					label: header_dropdown,
+					route: "#",
+				});
+				if (!this.add_workspace_controls) {
+					let workspace_actions_button = this.page.add_action_icon("ellipsis", "", "");
+					$(workspace_actions_button).removeAttr("data-original-title");
+					$(workspace_actions_button).removeClass("btn-default");
+					frappe.ui.create_menu({
+						parent: $(workspace_actions_button),
+						open_on_left: true,
+						size: "fit-content",
+						menu_items: [
+							{
+								label: "Edit",
+								icon: "edit",
+								onClick: async () => {
+									if (!this.editor || !this.editor.readOnly) return;
+									this.is_read_only = false;
+									await this.editor.readOnly.toggle();
+									this.editor.isReady.then(() => {
+										this.setup_customization_buttons(this._page);
+										this.make_blocks_sortable();
+									});
+								},
+								condition: () => {
+									return current_page.is_editable;
+								},
+							},
+						],
+					});
+					this.add_workspace_controls = true;
+				}
 			}
 
 			this.wrapper.find(".workspace-header").hide();
@@ -346,7 +374,6 @@ frappe.views.Workspace = class Workspace {
 		this.body.addClass("edit-mode");
 		this.initialize_editorjs_undo();
 		this.clear_page_actions();
-		$("#full-search-button").addClass("hidden");
 
 		// switch headers
 		this.wrapper.find(".page-head").removeClass("hidden");
@@ -358,7 +385,6 @@ frappe.views.Workspace = class Workspace {
 				() => {
 					this.clear_page_actions();
 					this.body.removeClass("edit-mode");
-					$("#full-search-button").removeClass("hidden");
 					this.save_page(page).then((saved) => {
 						if (!saved) return;
 						this.undo.readOnly = true;
@@ -373,7 +399,6 @@ frappe.views.Workspace = class Workspace {
 		this.page.set_secondary_action(__("Discard"), async () => {
 			this.body.removeClass("edit-mode");
 			this.clear_page_actions();
-			$("#full-search-button").removeClass("hidden");
 			await this.editor.readOnly.toggle();
 			this.is_read_only = true;
 			frappe.boot.workspaces = this.cached_pages;
@@ -386,8 +411,6 @@ frappe.views.Workspace = class Workspace {
 				frappe.set_route(`workspace/${page.name}`);
 			});
 		}
-		$(this.workspace_actions_button).remove();
-		this.add_workspace_controls = false;
 	}
 
 	make_blocks_sortable() {

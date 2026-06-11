@@ -336,14 +336,6 @@ export class SidebarEditor {
 				label: "URL",
 			},
 			{
-				depends_on: 'eval: doc.link_type == "URL"',
-				fieldname: "open_in_new_tab",
-				fieldtype: "Check",
-				default: "1",
-				label: "Open in New Tab",
-				description: "open the URL in a new browser tab",
-			},
-			{
 				depends_on:
 					'eval: doc.type == "Link" || (doc.indent == 1 && doc.type == "Section Break")',
 				fieldname: "icon",
@@ -575,8 +567,8 @@ export class SidebarEditor {
 			case "delete":
 				this.delete_item(item_data);
 				break;
-			case "add_below":
-				this.add_below(item_data);
+			case "add_item_below":
+				this.edit_item(item_data);
 				break;
 			case "duplicate":
 				this.duplicate_item(item_data);

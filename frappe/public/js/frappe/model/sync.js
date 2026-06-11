@@ -105,121 +105,90 @@ Object.assign(frappe.model, {
 		}
 	},
 
-	update_in_locals: function (updated_doc) {
+	update_in_locals: function (doc) {
 		// update values in the existing local doc instead of replacing
-		let local_parent_doc = locals[updated_doc.doctype][updated_doc.name];
+		let local_doc = locals[doc.doctype][doc.name];
 		let clear_keys = function (source, target) {
 			Object.keys(target).map((key) => {
 				if (source[key] == undefined) delete target[key];
 			});
 		};
 
-		for (let fieldname in updated_doc) {
-			let df = frappe.meta.get_field(updated_doc.doctype, fieldname);
+		for (let fieldname in doc) {
+			let df = frappe.meta.get_field(doc.doctype, fieldname);
 			if (df && frappe.model.table_fields.includes(df.fieldtype)) {
 				// table
-				if (!(updated_doc[fieldname] instanceof Array)) {
-					updated_doc[fieldname] = [];
+				if (!(doc[fieldname] instanceof Array)) {
+					doc[fieldname] = [];
 				}
 
-				if (!(local_parent_doc[fieldname] instanceof Array)) {
-					local_parent_doc[fieldname] = [];
+				if (!(local_doc[fieldname] instanceof Array)) {
+					local_doc[fieldname] = [];
 				}
 
 				// child table, override each row and append new rows if required
-				const incoming_names = new Set(updated_doc[fieldname].map((d) => d.name));
-				for (let i = 0; i < updated_doc[fieldname].length; i++) {
-					let updated_child_doc = updated_doc[fieldname][i];
-					let local_child_doc_in_parent = local_parent_doc[fieldname][i];
-					const local_child_doc = locals[updated_child_doc.doctype]
-						? locals[updated_child_doc.doctype][updated_child_doc.name]
-						: null;
-					if (local_child_doc) {
-						// update the existing child doc in locals
-						Object.assign(local_child_doc, updated_child_doc);
-						clear_keys(updated_child_doc, local_child_doc);
-						// update parent array reference if needed
-						if (local_child_doc_in_parent !== local_child_doc) {
-							local_parent_doc[fieldname][i] = local_child_doc;
-						}
-						continue;
-					}
-					if (
-						local_child_doc_in_parent &&
-						!incoming_names.has(local_child_doc_in_parent.name)
-					) {
-						// row at this position is truly deleted/replaced — safe to
-						// reuse the object for the incoming row
-						if (!locals[updated_child_doc.doctype])
-							locals[updated_child_doc.doctype] = {};
+				for (let i = 0; i < doc[fieldname].length; i++) {
+					let d = doc[fieldname][i];
+					let local_d = local_doc[fieldname][i];
+					if (local_d) {
+						// deleted and added again
+						if (!locals[d.doctype]) locals[d.doctype] = {};
 
-						if (!updated_child_doc.name) {
+						if (!d.name) {
 							// incoming row is new, find a new name
-							updated_child_doc.name = frappe.model.get_new_name(
-								updated_doc.doctype
-							);
+							d.name = frappe.model.get_new_name(doc.doctype);
 						}
 
 						// if incoming row is not registered, register it
-						if (!locals[updated_child_doc.doctype][updated_child_doc.name]) {
-							const old_name = local_child_doc_in_parent.name;
+						if (!locals[d.doctype][d.name]) {
+							const old_name = local_d.name;
 
 							// detach old key
-							delete locals[updated_child_doc.doctype][old_name];
+							delete locals[d.doctype][old_name];
 
 							// re-attach with new name
-							locals[updated_child_doc.doctype][updated_child_doc.name] =
-								local_child_doc_in_parent;
+							locals[d.doctype][d.name] = local_d;
 
 							// migrate per-row docfield overrides to new name
-							const dc = frappe.meta.docfield_copy[updated_child_doc.doctype];
+							const dc = frappe.meta.docfield_copy[d.doctype];
 							if (dc?.[old_name]) {
-								dc[updated_child_doc.name] = dc[old_name];
+								dc[d.name] = dc[old_name];
 								delete dc[old_name];
 							}
 						}
 
 						// row exists, just copy the values
-						Object.assign(local_child_doc_in_parent, updated_child_doc);
-						clear_keys(updated_child_doc, local_child_doc_in_parent);
+						Object.assign(local_d, d);
+						clear_keys(d, local_d);
 					} else {
-						// row at this position is needed at a different index
-						// (or no row here) — create a fresh local entry
-						local_parent_doc[fieldname][i] = updated_child_doc;
-						if (!updated_child_doc.parent) updated_child_doc.parent = updated_doc.name;
-						frappe.model.add_to_locals(updated_child_doc);
+						local_doc[fieldname].push(d);
+						if (!d.parent) d.parent = doc.name;
+						frappe.model.add_to_locals(d);
 					}
 				}
 
 				// remove extra rows
-				if (local_parent_doc[fieldname].length > updated_doc[fieldname].length) {
-					for (
-						let i = updated_doc[fieldname].length;
-						i < local_parent_doc[fieldname].length;
-						i++
-					) {
+				if (local_doc[fieldname].length > doc[fieldname].length) {
+					for (let i = doc[fieldname].length; i < local_doc[fieldname].length; i++) {
 						// clear from local
-						let d = local_parent_doc[fieldname][i];
+						let d = local_doc[fieldname][i];
 						if (locals[d.doctype] && locals[d.doctype][d.name]) {
 							delete locals[d.doctype][d.name];
 						}
 					}
-					local_parent_doc[fieldname].length = updated_doc[fieldname].length;
+					local_doc[fieldname].length = doc[fieldname].length;
 				}
 			} else {
 				// literal
-				local_parent_doc[fieldname] = updated_doc[fieldname];
+				local_doc[fieldname] = doc[fieldname];
 			}
 		}
 
-		if (
-			(local_parent_doc?.on_paste_event || updated_doc.__islocal) &&
-			local_parent_doc?.__newname
-		) {
-			updated_doc.__newname = local_parent_doc.__newname;
+		if ((local_doc?.on_paste_event || doc.__islocal) && local_doc?.__newname) {
+			doc.__newname = local_doc.__newname;
 		}
 
 		// clear keys on parent
-		clear_keys(updated_doc, local_parent_doc);
+		clear_keys(doc, local_doc);
 	},
 });

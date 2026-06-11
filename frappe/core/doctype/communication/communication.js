@@ -214,7 +214,8 @@ frappe.ui.form.on("Communication", {
 			],
 			primary_action_label: __("Move"),
 			primary_action(values) {
-				return frappe.call({
+				d.hide();
+				frappe.call({
 					method: "frappe.email.inbox.move_email",
 					args: {
 						communication: frm.doc.name,
@@ -222,7 +223,6 @@ frappe.ui.form.on("Communication", {
 					},
 					freeze: true,
 					callback: function () {
-						d.hide();
 						window.history.back();
 					},
 				});

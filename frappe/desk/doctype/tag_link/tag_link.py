@@ -6,8 +6,6 @@ from frappe.model.document import Document
 
 
 class TagLink(Document):
-	_DOCTYPE_NAME = "Tag Link"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 

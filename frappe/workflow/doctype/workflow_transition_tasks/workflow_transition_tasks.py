@@ -6,8 +6,6 @@ from frappe.model.document import Document
 
 
 class WorkflowTransitionTasks(Document):
-	_DOCTYPE_NAME = "Workflow Transition Tasks"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 

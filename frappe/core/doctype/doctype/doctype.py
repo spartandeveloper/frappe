@@ -86,8 +86,6 @@ form_grid_templates = {"fields": "templates/form_grid/fields.html"}
 
 
 class DocType(Document):
-	_DOCTYPE_NAME = "DocType"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -220,7 +218,6 @@ class DocType(Document):
 		self.validate_virtual_doctype_methods()
 		self.ensure_minimum_max_attachment_limit()
 		self.patch_old_naming_expressions()
-		self.deduplicate_document_links()
 		validate_links_table_fieldnames(self)
 
 		if not self.is_new():
@@ -552,37 +549,17 @@ class DocType(Document):
 			and not frappe.flags.in_import
 			and (frappe.conf.developer_mode or frappe.flags.allow_doctype_export)
 		)
-		request = getattr(frappe.local, "request", None)
-		defer_doctype_export = request and hasattr(request, "after_response")
-		defer_module_methods = allow_doctype_export and defer_doctype_export
-
-		# Snapshot insert intent: flags.in_insert is cleared before request.after_response runs.
-		needs_after_doctype_insert = bool(self.flags.in_insert)
-
-		def run_doctype_module_methods():
-			self.run_module_method("on_doctype_update")
-			if needs_after_doctype_insert:
-				self.run_module_method("after_doctype_insert")
-
 		if allow_doctype_export:
-
-			def export_doctype_files():
-				self.export_doc()
-				self.make_controller_template()
-				self.set_base_class_for_controller()
-				self.export_types_to_controller()
-				if defer_module_methods:
-					run_doctype_module_methods()
-
-			# Defer file writes until after the response so the client can sync the saved doc first.
-			if defer_doctype_export:
-				request.after_response.add(export_doctype_files)
-			else:
-				export_doctype_files()
+			self.export_doc()
+			self.make_controller_template()
+			self.set_base_class_for_controller()
+			self.export_types_to_controller()
 
 		# update index
-		if not self.custom and not defer_module_methods:
-			run_doctype_module_methods()
+		if not self.custom:
+			self.run_module_method("on_doctype_update")
+			if self.flags.in_insert:
+				self.run_module_method("after_doctype_insert")
 
 		self.sync_doctype_layouts()
 		delete_notification_count_for(doctype=self.name)
@@ -596,8 +573,6 @@ class DocType(Document):
 			self.sync_global_search()
 
 		clear_linked_doctype_cache()
-
-		frappe.publish_realtime("doctype_update", {"doctype": self.name}, after_commit=True)
 
 	@savepoint(catch=Exception)
 	def sync_doctype_layouts(self):
@@ -906,9 +881,6 @@ class DocType(Document):
 		if self.is_tree:
 			make_boilerplate("controller_tree.js", self.as_dict())
 
-		if self.is_calendar_and_gantt:
-			make_boilerplate("controller_calendar.js", self.as_dict())
-
 		if self.has_web_view:
 			templates_path = frappe.get_module_path(
 				frappe.scrub(self.module), "doctype", frappe.scrub(self.name), "templates"
@@ -1111,30 +1083,6 @@ class DocType(Document):
 				indicator="yellow",
 			)
 			return True
-
-	def deduplicate_document_links(self):
-		"""Remove duplicate document links from the links child table."""
-
-		seen_links = set()
-		unique_links = []
-
-		for link in self.links or []:
-			if link.is_child_table:
-				link_tuple = (
-					link.link_doctype,
-					link.link_fieldname,
-					link.parent_doctype or "",
-					link.table_fieldname or "",
-				)
-			else:
-				link_tuple = (link.link_doctype, link.link_fieldname)
-
-			if link_tuple not in seen_links:
-				seen_links.add(link_tuple)
-				unique_links.append(link)
-
-		if len(unique_links) < len(self.links or []):
-			self.links = unique_links
 
 
 def validate_series(dt, autoname=None, name=None):
@@ -1899,84 +1847,34 @@ def validate_permissions(doctype, for_remove=False, alert=False):
 
 	def check_permission_dependency(d):
 		if d.cancel and not d.submit:
-			frappe.throw(
-				_("{0}: The 'Cancel' permission cannot be granted without the 'Submit' permission.").format(
-					get_txt(d)
-				)
-			)
+			frappe.throw(_("{0}: Cannot set Cancel without Submit").format(get_txt(d)))
 
 		if (d.submit or d.cancel or d.amend) and not d.write:
-			frappe.throw(
-				_(
-					"{0}: The 'Submit', 'Cancel', and 'Amend' permissions cannot be granted without the 'Write' permission."
-				).format(get_txt(d))
-			)
-		if d.amend and not d.create:
-			frappe.throw(
-				_("{0}: The 'Amend' permission cannot be granted without the 'Create' permission.").format(
-					get_txt(d)
-				)
-			)
+			frappe.throw(_("{0}: Cannot set Submit, Cancel, Amend without Write").format(get_txt(d)))
+		if d.amend and not d.write:
+			frappe.throw(_("{0}: Cannot set Amend without Cancel").format(get_txt(d)))
 		if d.get("import") and not d.create:
-			frappe.throw(
-				_("{0}: The 'Import' permission cannot be granted without the 'Create' permission.").format(
-					get_txt(d)
-				)
-			)
+			frappe.throw(_("{0}: Cannot set Import without Create").format(get_txt(d)))
 
 	def remove_rights_for_single(d):
 		if not issingle:
 			return
 
-		if d.get("report"):
-			d.set("report", 0)
-			frappe.msgprint(
-				_(
-					"{0}: The 'Report' permission was removed because it cannot be granted for a 'single' DocType."
-				).format(get_txt(d))
-			)
-
-		if d.get("import"):
+		if d.report:
+			frappe.msgprint(_("Report cannot be set for Single types"))
+			d.report = 0
 			d.set("import", 0)
-			frappe.msgprint(
-				_(
-					"{0}: The 'Import' permission was removed because it cannot be granted for a 'single' DocType."
-				).format(get_txt(d))
-			)
-
-		if d.get("export"):
 			d.set("export", 0)
-			frappe.msgprint(
-				_(
-					"{0}: The 'Export' permission was removed because it cannot be granted for a 'single' DocType."
-				).format(get_txt(d))
-			)
 
 	def check_if_submittable(d):
-		if issubmittable:
-			return
-
-		if d.submit:
-			frappe.throw(
-				_("{0}: The 'Submit' permission cannot be granted for a non-submittable DocType.").format(
-					get_txt(d)
-				)
-			)
-
-		if d.amend:
-			frappe.throw(
-				_("{0}: The 'Amend' permission cannot be granted for a non-submittable DocType.").format(
-					get_txt(d)
-				)
-			)
+		if d.submit and not issubmittable:
+			frappe.throw(_("{0}: Cannot set Assign Submit if not Submittable").format(get_txt(d)))
+		elif d.amend and not issubmittable:
+			frappe.throw(_("{0}: Cannot set Assign Amend if not Submittable").format(get_txt(d)))
 
 	def check_if_importable(d):
 		if d.get("import") and not isimportable:
-			frappe.throw(
-				_("{0}: The 'Import' permission cannot be granted for a non-importable DocType.").format(
-					get_txt(d)
-				)
-			)
+			frappe.throw(_("{0}: Cannot set import as {1} is not importable").format(get_txt(d), doctype))
 
 	def validate_permission_for_all_role(d):
 		if frappe.session.user == "Administrator":
@@ -1986,7 +1884,7 @@ def validate_permissions(doctype, for_remove=False, alert=False):
 			if d.role in AUTOMATIC_ROLES:
 				frappe.throw(
 					_(
-						"Row # {0}: Non-administrator users cannot add the role {1} to a custom DocType."
+						"Row # {0}: Non administrator user can not set the role {1} to the custom doctype"
 					).format(d.idx, frappe.bold(_(d.role))),
 					title=_("Permissions Error"),
 				)
@@ -1996,7 +1894,7 @@ def validate_permissions(doctype, for_remove=False, alert=False):
 			if d.role in roles:
 				frappe.throw(
 					_(
-						"Row # {0}: Non-administrator users cannot add the role {1} to a custom DocType."
+						"Row # {0}: Non administrator user can not set the role {1} to the custom doctype"
 					).format(d.idx, frappe.bold(_(d.role))),
 					title=_("Permissions Error"),
 				)
@@ -2058,7 +1956,7 @@ def make_module_and_roles(doc, perm_fieldname="permissions"):
 def check_fieldname_conflicts(docfield):
 	"""Checks if fieldname conflicts with methods or properties"""
 	doc = frappe.get_doc({"doctype": docfield.dt})
-	available_objects = [x for x in dir(doc) if isinstance(x, str) and x != "docs"]
+	available_objects = [x for x in dir(doc) if isinstance(x, str)]
 	property_list = [x for x in available_objects if is_a_property(getattr(type(doc), x, None))]
 	method_list = [x for x in available_objects if x not in property_list and callable(getattr(doc, x))]
 	msg = _("Fieldname {0} conflicting with meta object").format(docfield.fieldname)

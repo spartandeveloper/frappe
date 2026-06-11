@@ -348,7 +348,7 @@ def get_user_permissions(user):
 	return get_user_permissions(user)
 
 
-def has_user_permission(doc, user=None, debug=False, *, ptype=None, strict=True):
+def has_user_permission(doc, user=None, debug=False, *, ptype=None):
 	"""Return True if User is allowed to view considering User Permissions."""
 	from frappe.core.doctype.user_permission.user_permission import get_user_permissions
 
@@ -363,7 +363,7 @@ def has_user_permission(doc, user=None, debug=False, *, ptype=None, strict=True)
 	docname = doc.get("name")
 
 	# don't apply strict user permissions for single doctypes since they contain empty link fields
-	apply_strict_user_permissions = strict and (
+	apply_strict_user_permissions = (
 		False if doc.meta.issingle else frappe.get_system_settings("apply_strict_user_permissions")
 	)
 	if apply_strict_user_permissions:

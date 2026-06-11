@@ -5,7 +5,6 @@
 
 import json
 from functools import lru_cache
-from typing import Any
 
 from sql_metadata import Parser
 
@@ -320,7 +319,7 @@ def compress(data, args=None):
 
 
 @frappe.whitelist(methods=["POST", "PUT"])
-def save_report(name: str | int, doctype: str, report_settings: str):
+def save_report(name, doctype, report_settings):
 	"""Save reports of type Report Builder from Report View"""
 
 	if frappe.db.exists("Report", name):
@@ -357,7 +356,7 @@ def save_report(name: str | int, doctype: str, report_settings: str):
 
 
 @frappe.whitelist(methods=["POST", "DELETE"])
-def delete_report(name: str | int):
+def delete_report(name):
 	"""Delete reports of type Report Builder from Report View"""
 
 	report = frappe.get_doc("Report", name)
@@ -655,9 +654,6 @@ def parse_field(field: str | dict) -> tuple[str | None, str]:
 @frappe.whitelist(methods=["POST", "DELETE"])
 def delete_items():
 	"""delete selected items"""
-	if not (frappe.get_cached_value("User", frappe.session.user, "bulk_actions")):
-		frappe.throw(_("You are not allowed to perform bulk actions."), frappe.PermissionError)
-
 	import json
 
 	items = sorted(json.loads(frappe.form_dict.get("items")), reverse=True)
@@ -703,17 +699,13 @@ def delete_bulk(doctype, items):
 		)
 	else:
 		frappe.msgprint(
-			_(f"Deleted {len(items)} records from {doctype} doctype"),
-			realtime=True,
-			title=_("Bulk Operation Successful"),
+			_("Deleted all documents successfully"), realtime=True, title=_("Bulk Operation Successful")
 		)
 
 
 @frappe.whitelist()
 @frappe.read_only()
-def get_sidebar_stats(
-	stats: str | list[str], doctype: str, filters: str | list | dict[str, Any] | None = None
-):
+def get_sidebar_stats(stats, doctype, filters=None):
 	if filters is None:
 		filters = []
 
@@ -729,7 +721,7 @@ def get_sidebar_stats(
 
 @frappe.whitelist()
 @frappe.read_only()
-def get_stats(stats: str, doctype: str, filters: str | None = None):
+def get_stats(stats, doctype, filters=None):
 	"""get tag info"""
 	import json
 
@@ -742,7 +734,7 @@ def get_stats(stats: str, doctype: str, filters: str | None = None):
 
 	try:
 		db_columns = frappe.db.get_table_columns(doctype)
-	except (frappe.db.InternalError, frappe.db.ProgrammingError):
+	except frappe.db.InternalError, frappe.db.ProgrammingError:
 		# raised when _user_tags column is added on the fly
 		# raised if its a virtual doctype
 		db_columns = []
@@ -786,7 +778,7 @@ def get_stats(stats: str, doctype: str, filters: str | None = None):
 
 
 @frappe.whitelist()
-def get_filter_dashboard_data(stats: str, doctype: str, filters: str | None = None):
+def get_filter_dashboard_data(stats, doctype, filters=None):
 	"""get tags info"""
 	import json
 

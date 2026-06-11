@@ -15,15 +15,6 @@
 						</div>
 					</div>
 				</div>
-				<div class="dropdown-background-tasks hidden">
-					<div class="background-tasks-list" role="menu">
-						<div class="background-tasks-header">
-							<div class="bg-tasks-header-items"></div>
-							<div class="bg-tasks-header-actions"></div>
-						</div>
-						<div class="background-tasks-body"></div>
-					</div>
-				</div>
 			</div>
 			<div class="body-sidebar-top">
 				<div class="sidebar-items">
@@ -56,10 +47,11 @@
 						 <span> {%= __("Getting Started") %} </span>
 					</a>
 				</p>
-				<div class="nav-item dropdown-navbar-user dropdown-mobile mt-3">
+				<div class="nav-item dropdown dropdown-navbar-user dropdown-mobile mt-3">
 					<a
 						class="align-center btn-reset flex nav-link sidebar-user-button"
 						style="width: 100%; min-height: 40px;"
+						onclick="return frappe.ui.toolbar.route_to_user()"
 						aria-label="{{ __("User Menu") }}"
 					>
 						<div> {{ avatar }} </div>
@@ -71,6 +63,7 @@
 								{{ frappe.session.user_email }}
 							</span>
 						</div>
+
 					</a>
 				</div>
 			</div>

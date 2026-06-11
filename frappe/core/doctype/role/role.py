@@ -2,7 +2,6 @@
 # License: MIT. See LICENSE
 
 import frappe
-from frappe.core.page.permission_manager.permission_manager import get_permissions
 from frappe.model.document import Document
 from frappe.website.path_resolver import validate_path
 from frappe.website.router import clear_routing_cache
@@ -11,8 +10,6 @@ STANDARD_ROLES = ("Administrator", "System Manager", "Script Manager", "All", "G
 
 
 class Role(Document):
-	_DOCTYPE_NAME = "Role"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -89,32 +86,6 @@ class Role(Document):
 			if user_type != user.user_type:
 				user.save()
 
-	@frappe.whitelist()
-	def replicate_role(self, cur_role: str, new_role: str) -> str:
-		frappe.only_for("System Manager")
-
-		if frappe.db.get_value("Role", new_role, "name"):
-			return frappe.errprint(f"Role {new_role} already exist.")
-
-		new_role = frappe.get_doc({"doctype": "Role", "role_name": new_role}).insert().name
-
-		perms = get_permissions(role=cur_role)
-		for perm in perms:
-			perm.update(
-				{
-					"name": None,
-					"creation": None,
-					"modified": None,
-					"modified_by": None,
-					"owner": None,
-					"linked_doctypes": None,
-					"role": new_role,
-				}
-			)
-			frappe.get_doc({"doctype": "Custom DocPerm", **perm}).insert()
-
-		return new_role
-
 
 def get_info_based_on_role(role, field="email", ignore_permissions=False):
 	"""Get information of all users that have been assigned this role"""
@@ -155,9 +126,7 @@ def get_users(role):
 # searches for active employees
 @frappe.whitelist()
 @frappe.validate_and_sanitize_search_inputs
-def role_query(
-	doctype: str, txt: str, searchfield: str, start: int, page_len: int, filters: list | dict | str
-):
+def role_query(doctype, txt, searchfield, start, page_len, filters):
 	return frappe.get_all(
 		"Role",
 		limit_start=start,

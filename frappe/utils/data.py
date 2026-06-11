@@ -524,7 +524,7 @@ def get_first_day_of_week(dt: DateTimeLikeObject, as_str=False) -> datetime.date
 	return date.strftime(DATE_FORMAT) if as_str else date
 
 
-def get_week_start_offset_days(dt: datetime.date | datetime.datetime) -> int:
+def get_week_start_offset_days(dt):
 	current_day_index = get_normalized_weekday_index(dt)
 	start_of_week_index = get_start_of_week_index()
 
@@ -534,7 +534,7 @@ def get_week_start_offset_days(dt: datetime.date | datetime.datetime) -> int:
 		return 7 - (start_of_week_index - current_day_index)
 
 
-def get_normalized_weekday_index(dt: datetime.date | datetime.datetime) -> int:
+def get_normalized_weekday_index(dt):
 	# starts Sunday with 0
 	return (dt.weekday() + 1) % 7
 
@@ -832,7 +832,7 @@ def format_duration(seconds: float | int, hide_days: bool = False) -> str:
 	return duration
 
 
-def duration_to_seconds(duration: str) -> int:
+def duration_to_seconds(duration):
 	"""Convert the given duration formatted value to duration value in seconds.
 
 	example: convert '3h 34m 45s' to 12885 (value in seconds)
@@ -862,7 +862,7 @@ def duration_to_seconds(duration: str) -> int:
 	return value
 
 
-def validate_duration_format(duration: str) -> None:
+def validate_duration_format(duration):
 	if not DURATION_PATTERN.match(duration):
 		frappe.throw(
 			frappe._("Value {0} must be in the valid duration format: d h m s").format(frappe.bold(duration))
@@ -1615,80 +1615,6 @@ def is_image(filepath: str) -> bool:
 	# filepath can be https://example.com/bed.jpg?v=129
 	filepath = (filepath or "").split("?", 1)[0]
 	return (guess_type(filepath)[0] or "").startswith("image/")
-
-
-def get_image_thumbnail_uri(url: str, max_dim: int = 400, quality: int = 80) -> str:
-	"""Return a base64 data: URI thumbnail of `url`, or the original `url` on
-	any error. Used by print templates to keep generated PDFs small: Chrome's
-	`Page.printToPDF` embeds images at their natural resolution regardless of
-	the CSS display size, so a 5000x5000 stock photo bloats the PDF by several
-	MB even when the image is rendered at 100px.
-
-	Only http://, https:// and /-rooted URLs are processed; anything else is
-	returned unchanged so the caller's URL-scheme validation is preserved.
-	"""
-	import base64
-	import io
-	import os
-
-	if not url or not isinstance(url, str):
-		return url
-	if not (url.startswith("http://") or url.startswith("https://") or url.startswith("/")):
-		return url
-
-	# Per-request cache so repeated rows that share an image only resize once.
-	cache = getattr(frappe.local, "_print_thumbnail_cache", None)
-	if cache is None:
-		cache = frappe.local._print_thumbnail_cache = {}
-	key = (url, max_dim, quality)
-	if key in cache:
-		return cache[key]
-
-	try:
-		if url.startswith("/"):
-			path = None
-			for prefix in ("public", "private"):
-				candidate = frappe.get_site_path(prefix, url.lstrip("/"))
-				if os.path.exists(candidate):
-					path = candidate
-					break
-			if not path:
-				return url
-			with open(path, "rb") as f:
-				content = f.read()
-		else:
-			import requests
-
-			r = requests.get(url, timeout=5, stream=True)
-			r.raise_for_status()
-			chunks, total = [], 0
-			for chunk in r.iter_content(8192):
-				chunks.append(chunk)
-				total += len(chunk)
-				if total > 20 * 1024 * 1024:
-					return url
-			content = b"".join(chunks)
-
-		from PIL import Image
-
-		img = Image.open(io.BytesIO(content))
-		img.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
-		fmt = "PNG" if img.mode in ("RGBA", "LA", "P") else "JPEG"
-		if fmt == "JPEG" and img.mode != "RGB":
-			img = img.convert("RGB")
-		buf = io.BytesIO()
-		save_kwargs = {"format": fmt, "optimize": True}
-		if fmt == "JPEG":
-			save_kwargs["quality"] = quality
-		img.save(buf, **save_kwargs)
-		encoded = base64.b64encode(buf.getvalue()).decode("ascii")
-		data_uri = f"data:image/{fmt.lower()};base64,{encoded}"
-		cache[key] = data_uri
-		return data_uri
-	except Exception:
-		# Network/decode failures fall back to the original URL so the cell
-		# still renders something. No per-row log to avoid error log spam.
-		return url
 
 
 def get_thumbnail_base64_for_image(src: str) -> dict[str, str] | None:
@@ -3027,13 +2953,3 @@ def attach_expanded_links(doctype: str, docs: list, fields_to_expand: list):
 			val_title = doctype_title_maps.get(link_doctype, {}).get(val)
 			if val and val_title:
 				li[fieldname] = val_title
-
-
-def scrub(txt: str) -> str:
-	"""Return sluggified string. e.g. `Sales Order` becomes `sales_order`."""
-	return cstr(txt).replace(" ", "_").replace("-", "_").lower()
-
-
-def unscrub(txt: str) -> str:
-	"""Return titlified string. e.g. `sales_order` becomes `Sales Order`."""
-	return txt.replace("_", " ").replace("-", " ").title()

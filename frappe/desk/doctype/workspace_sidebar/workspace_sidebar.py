@@ -16,8 +16,6 @@ from frappe.utils.caching import site_cache
 
 
 class WorkspaceSidebar(Document, DeskViews):
-	_DOCTYPE_NAME = "Workspace Sidebar"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -162,7 +160,7 @@ def create_workspace_sidebar_for_workspaces():
 
 
 @frappe.whitelist()
-def add_sidebar_items(sidebar_title: str, sidebar_items: str):
+def add_sidebar_items(sidebar_title, sidebar_items):
 	sidebar_items = loads(sidebar_items)
 	title = f"{sidebar_title}-{frappe.session.user}"
 	w = frappe.get_doc("Workspace Sidebar", sidebar_title)
@@ -295,9 +293,7 @@ def choose_top_doctypes(doctype_names):
 			doctype_count_map = {}
 			for doctype in doctype_names:
 				if not is_single_doctype(doctype) and not frappe.get_meta(doctype).is_virtual:
-					# Approximate counts are sufficient for ranking purposes and avoid
-					# expensive COUNT(*) queries (N+1 problem) on every user login.
-					doctype_count_map[doctype] = frappe.db.estimate_count(doctype)
+					doctype_count_map[doctype] = frappe.db.count(doctype)
 			top_doctypes = [
 				name
 				for name, count in sorted(doctype_count_map.items(), key=lambda x: x[1], reverse=True)[

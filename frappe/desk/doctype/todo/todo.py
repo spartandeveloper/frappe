@@ -12,8 +12,6 @@ exclude_from_linked_with = True
 
 
 class ToDo(Document):
-	_DOCTYPE_NAME = "ToDo"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -175,5 +173,5 @@ def has_permission(doc, ptype="read", user=None):
 
 
 @frappe.whitelist()
-def new_todo(description: str):
+def new_todo(description):
 	frappe.get_doc({"doctype": "ToDo", "description": description}).insert()

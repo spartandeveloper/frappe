@@ -134,19 +134,6 @@ export default class Grid {
 		frappe.utils.bind_actions_with_object(this.wrapper, this);
 
 		this.form_grid = this.wrapper.find(".form-grid");
-
-		this.form_grid.on("scroll", (e) => {
-			if ($(e.currentTarget).scrollLeft() > 0) {
-				this.grid_rows.forEach((grid_row) => {
-					grid_row.on_grid_fields.forEach((field) => {
-						if (field.df.fieldtype === "Link" && field.awesomplete) {
-							field.awesomplete.close();
-						}
-					});
-				});
-			}
-		});
-
 		this.setup_add_row();
 
 		this.setup_grid_pagination();
@@ -217,12 +204,7 @@ export default class Grid {
 	}
 
 	setup_check() {
-		this.wrapper.on("click touchend", ".grid-row-check", (e) => {
-			if (e.type === "touchend") {
-				e.stopPropagation();
-				return;
-			}
-
+		this.wrapper.on("click", ".grid-row-check", (e) => {
 			const $check = $(e.currentTarget);
 			const checked = $check.prop("checked");
 			const is_select_all = $check.parents(".grid-heading-row:first").length !== 0;
@@ -723,7 +705,6 @@ export default class Grid {
 			this.docfields = this.df.fields;
 		}
 
-		this._apply_layout_child_overrides();
 		this._apply_column_disp_overrides();
 
 		this.docfields.forEach((df) => {
@@ -742,49 +723,6 @@ export default class Grid {
 		this.docfields = this.docfields.map((df) => {
 			if (!(df.fieldname in this.column_disp_overrides)) return df;
 			return Object.assign({}, df, { hidden: this.column_disp_overrides[df.fieldname] });
-		});
-	}
-
-	_apply_layout_child_overrides() {
-		const layout = this.frm?.doctype_layout;
-		if (!layout?.child_tables?.length || !this.df?.fieldname) return;
-
-		const table_fn = this.df.fieldname;
-		const entry = layout.child_tables.find((r) => r.table_fieldname === table_fn);
-		if (!entry?.child_layout) return;
-
-		const child_layout = frappe.get_doc("DocType Layout", entry.child_layout);
-		if (!child_layout?.fields?.length) return;
-
-		const OVERRIDE_PROPS = [
-			"hidden",
-			"reqd",
-			"read_only",
-			"bold",
-			"allow_in_quick_entry",
-			"in_list_view",
-			"in_standard_filter",
-			"default",
-			"description",
-			"depends_on",
-			"mandatory_depends_on",
-			"read_only_depends_on",
-		];
-		const override_map = Object.fromEntries(child_layout.fields.map((f) => [f.fieldname, f]));
-
-		this.docfields = this.docfields.map((df) => {
-			const o = override_map[df.fieldname];
-			if (!o) return df;
-			const copy = Object.assign({}, df);
-			if (o.label) copy.label = o.label;
-			for (const prop of OVERRIDE_PROPS) {
-				// Use truthy check so Check fields defaulting to 0 in the layout row
-				// don't accidentally override the base field's value (e.g. in_list_view: 1).
-				if (o[prop]) {
-					copy[prop] = o[prop];
-				}
-			}
-			return copy;
 		});
 	}
 

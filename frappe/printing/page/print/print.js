@@ -277,9 +277,9 @@ frappe.ui.form.PrintView = class {
 
 		if (is_custom_format) {
 			if (print_format.print_format_builder_beta) {
-				frappe.set_route("print-format-builder", print_format.name);
+				frappe.set_route("print-format-builder-beta", print_format.name);
 			} else {
-				frappe.set_route("print-format-builder-classic", print_format.name);
+				frappe.set_route("print-format-builder", print_format.name);
 			}
 			return;
 		}
@@ -302,28 +302,18 @@ frappe.ui.form.PrintView = class {
 					label: __("Use the new Print Format Builder"),
 					fieldname: "beta",
 					fieldtype: "Check",
-					default: 1,
 				},
 			],
 			(data) => {
-				frappe.call({
-					method: "frappe.printing.page.print_format_builder_classic.print_format_builder_classic.create_custom_format",
-					args: {
-						doctype: this.frm.doctype,
-						name: data.print_format_name,
-						based_on: data.based_on,
-						beta: Boolean(data.beta),
-					},
-					callback: (r) => {
-						if (r.message) {
-							let route = r.message.print_format_builder_beta
-								? "print-format-builder"
-								: "print-format-builder-classic";
-							frappe.set_route(route, r.message.name);
-							this.print_format_selector.val(data.print_format_name);
-						}
-					},
-				});
+				frappe.route_options = {
+					make_new: true,
+					doctype: this.frm.doctype,
+					name: data.print_format_name,
+					based_on: data.based_on,
+					beta: data.beta,
+				};
+				frappe.set_route("print-format-builder");
+				this.print_format_selector.val(data.print_format_name);
 			},
 			__("New Custom Print Format"),
 			__("Start")
@@ -362,31 +352,15 @@ frappe.ui.form.PrintView = class {
 						fieldtype: "Read Only",
 						default: print_format.name || "Standard",
 					},
-					{
-						label: __("Use the new Print Format Builder"),
-						fieldname: "beta",
-						fieldtype: "Check",
-						default: 1,
-					},
 				],
 				(data) => {
-					frappe.call({
-						method: "frappe.printing.page.print_format_builder_classic.print_format_builder_classic.create_custom_format",
-						args: {
-							doctype: this.frm.doctype,
-							name: data.print_format_name,
-							based_on: data.based_on,
-							beta: Boolean(data.beta),
-						},
-						callback: (r) => {
-							if (r.message) {
-								let route = r.message.print_format_builder_beta
-									? "print-format-builder"
-									: "print-format-builder-classic";
-								frappe.set_route(route, r.message.name);
-							}
-						},
-					});
+					frappe.route_options = {
+						make_new: true,
+						doctype: this.frm.doctype,
+						name: data.print_format_name,
+						based_on: data.based_on,
+					};
+					frappe.set_route("print-format-builder");
 				},
 				__("New Custom Print Format"),
 				__("Start")
@@ -508,14 +482,7 @@ frappe.ui.form.PrintView = class {
 		this.$print_format_body
 			.find("body")
 			.html(`<div class="print-format print-format-preview">${out.html}</div>`);
-		const iframeDoc = this.$print_format_body[0];
-		iframeDoc.querySelectorAll("svg[data-barcode-value]").forEach((el) => {
-			const get_options = frappe.ui.form.ControlBarcode.prototype.get_options.bind({
-				df: { options: el.dataset.options },
-			});
-			JsBarcode(el, el.dataset.barcodeValue, get_options(el.dataset.barcodeValue));
-			el.setAttribute("width", "100%");
-		});
+
 		this.show_footer();
 
 		this.$print_format_body.find(".print-format").css({
@@ -716,9 +683,7 @@ frappe.ui.form.PrintView = class {
 				print_format: print_format.name,
 				letterhead: this.get_letterhead(),
 			});
-			let w = window.open(
-				`/api/method/frappe.utils.print_format_generator.download_pdf?${params}`
-			);
+			let w = window.open(`/api/method/frappe.utils.weasyprint.download_pdf?${params}`);
 			if (!w) {
 				frappe.msgprint(__("Please enable pop-ups"));
 				return;
@@ -848,9 +813,15 @@ frappe.ui.form.PrintView = class {
 	}
 
 	set_default_print_format() {
-		const default_format =
-			this.frm._layout_print_format || this.frm.meta.default_print_format || "";
-		this.print_format_selector.val(default_format);
+		if (
+			frappe.meta
+				.get_print_formats(this.frm.doctype)
+				.includes(this.print_format_selector.val())
+		)
+			return;
+
+		this.print_format_selector.empty();
+		this.print_format_selector.val(this.frm.meta.default_print_format || "");
 	}
 
 	selected_format() {

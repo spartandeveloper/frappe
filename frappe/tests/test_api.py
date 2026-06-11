@@ -170,7 +170,7 @@ class TestResourceAPI(FrappeAPITestCase):
 
 	def test_unauthorized_call(self):
 		# test 1: fetch documents without auth
-		response = requests.get(self.resource("User"))
+		response = requests.get(self.resource(self.DOCTYPE))
 		self.assertEqual(response.status_code, 403)
 
 	def test_get_list(self):
@@ -526,7 +526,7 @@ def generate_admin_keys():
 
 
 @whitelist_for_tests()
-def test(*, fail: int | bool = False, handled: int | bool = True, message: str = "Failed"):
+def test(*, fail=False, handled=True, message="Failed"):
 	if fail:
 		if handled:
 			frappe.throw(message)
@@ -537,5 +537,5 @@ def test(*, fail: int | bool = False, handled: int | bool = True, message: str =
 
 
 @whitelist_for_tests(allow_guest=True)
-def test_array(data: typing.Any):
+def test_array(data):
 	return data

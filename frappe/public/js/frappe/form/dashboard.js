@@ -270,13 +270,6 @@ frappe.ui.form.Dashboard = class FormDashboard {
 					if (d.label == group.label) {
 						group_added.push(d.label);
 						group.items.push(...d.items);
-
-						if (d.fieldnames) {
-							if (!group.fieldnames) {
-								group.fieldnames = {};
-							}
-							Object.assign(group.fieldnames, d.fieldnames);
-						}
 					}
 				});
 			});
@@ -342,9 +335,7 @@ frappe.ui.form.Dashboard = class FormDashboard {
 
 		// bind new
 		transactions_area_body.find(".btn-new").on("click", function () {
-			const doctype = $(this).attr("data-doctype");
-			const fieldname = $(this).attr("data-fieldname");
-			me.frm.make_new(doctype, fieldname);
+			me.frm.make_new($(this).attr("data-doctype"));
 		});
 
 		this.data_rendered = true;
@@ -378,11 +369,6 @@ frappe.ui.form.Dashboard = class FormDashboard {
 		let doctype = $link.attr("data-doctype"),
 			names = $link.attr("data-names") || [];
 
-		const fieldname =
-			$link.find(".document-link-badge").attr("data-fieldname") ||
-			(this.data.non_standard_fieldnames && this.data.non_standard_fieldnames[doctype]) ||
-			this.data.fieldname;
-
 		if (
 			this.internal_links_found &&
 			this.internal_links_found.find((d) => d.doctype === doctype)
@@ -392,8 +378,8 @@ frappe.ui.form.Dashboard = class FormDashboard {
 			} else {
 				return false;
 			}
-		} else if (fieldname) {
-			frappe.route_options = this.get_document_filter(doctype, fieldname);
+		} else if (this.data.fieldname) {
+			frappe.route_options = this.get_document_filter(doctype);
 			if (show_open && frappe.ui.notifications) {
 				frappe.ui.notifications.show_open_count_list(doctype);
 			}
@@ -402,10 +388,13 @@ frappe.ui.form.Dashboard = class FormDashboard {
 		frappe.set_route("List", doctype, "List");
 	}
 
-	get_document_filter(doctype, fieldname) {
+	get_document_filter(doctype) {
 		// return the default filter for the given document
 		// like {"customer": frm.doc.name}
-		const filter = {};
+		let filter = {};
+		let fieldname = this.data.non_standard_fieldnames
+			? this.data.non_standard_fieldnames[doctype] || this.data.fieldname
+			: this.data.fieldname;
 
 		if (this.data.dynamic_links && this.data.dynamic_links[fieldname]) {
 			let dynamic_fieldname = this.data.dynamic_links[fieldname][1];

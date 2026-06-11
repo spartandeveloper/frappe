@@ -48,7 +48,8 @@ export class ReminderManager {
 			],
 			primary_action_label: __("Create"),
 			primary_action: () => {
-				return this.create_reminder().then(() => this.dialog.hide());
+				this.create_reminder();
+				this.dialog.hide();
 			},
 			secondary_action_label: __("Cancel"),
 			secondary_action: () => {
@@ -83,7 +84,7 @@ export class ReminderManager {
 	}
 
 	create_reminder() {
-		return frappe
+		frappe
 			.xcall("frappe.automation.doctype.reminder.reminder.create_new_reminder", {
 				remind_at: this.dialog.get_value("remind_at"),
 				description: this.dialog.get_value("description"),

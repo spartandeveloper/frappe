@@ -2,7 +2,6 @@
 # License: MIT. See LICENSE
 
 import json
-from typing import Any
 
 import frappe
 from frappe import _
@@ -13,8 +12,6 @@ from frappe.utils import cstr
 
 
 class UserPermission(Document):
-	_DOCTYPE_NAME = "User Permission"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -88,7 +85,7 @@ def send_user_permissions(bootinfo):
 
 
 @frappe.whitelist()
-def get_user_permissions(user: str | None = None):
+def get_user_permissions(user=None):
 	"""Get all users permissions for the user as a dict of doctype"""
 	# if this is called from client-side,
 	# user can access only his/her user permissions
@@ -163,9 +160,7 @@ def user_permission_exists(user, allow, for_value, applicable_for=None):
 
 @frappe.whitelist()
 @frappe.validate_and_sanitize_search_inputs
-def get_applicable_for_doctype_list(
-	doctype: str, txt: str, searchfield: str, start: int, page_len: int, filters: dict[str, Any]
-):
+def get_applicable_for_doctype_list(doctype, txt, searchfield, start, page_len, filters):
 	actual_doctype = filters.get("doctype")
 	linked_doctypes_map = get_linked_doctypes(actual_doctype, True)
 
@@ -197,7 +192,7 @@ def get_permitted_documents(doctype):
 
 
 @frappe.whitelist()
-def check_applicable_doc_perm(user: str, doctype: str, docname: str | int):
+def check_applicable_doc_perm(user, doctype, docname):
 	frappe.only_for("System Manager")
 	applicable = []
 	doc_exists = frappe.get_all(
@@ -229,7 +224,7 @@ def check_applicable_doc_perm(user: str, doctype: str, docname: str | int):
 
 
 @frappe.whitelist()
-def clear_user_permissions(user: str, for_doctype: str):
+def clear_user_permissions(user, for_doctype):
 	frappe.only_for("System Manager")
 	total = frappe.db.count("User Permission", {"user": user, "allow": for_doctype})
 
@@ -247,7 +242,7 @@ def clear_user_permissions(user: str, for_doctype: str):
 
 
 @frappe.whitelist()
-def add_user_permissions(data: str | dict[str, Any]):
+def add_user_permissions(data):
 	"""Add and update the user permissions"""
 	frappe.only_for("System Manager")
 	if isinstance(data, str):

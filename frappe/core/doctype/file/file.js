@@ -3,9 +3,7 @@ frappe.ui.form.on("File", {
 		if (frm.doc.file_url) {
 			frm.add_custom_button(__("View File"), () => {
 				if (!frappe.utils.is_url(frm.doc.file_url)) {
-					window.open(
-						window.location.origin + frm.doc.file_url + "?fid=" + frm.doc.name
-					);
+					window.open(window.location.origin + frm.doc.file_url);
 				} else {
 					window.open(frm.doc.file_url);
 				}
@@ -61,22 +59,20 @@ frappe.ui.form.on("File", {
 	preview_file: function (frm) {
 		let $preview = "";
 		let file_extension = frm.doc.file_type.toLowerCase();
-		const full_file_url = frm.doc.file_url + "?fid=" + frm.doc.name;
-		const src_url = frappe.utils.escape_html(full_file_url);
 
-		if (frappe.utils.is_image_file(full_file_url)) {
+		if (frappe.utils.is_image_file(frm.doc.file_url)) {
 			$preview = $(`<div class="img_preview">
 				<img
 					class="img-responsive"
 					style="max-width: 500px";
-					src="${src_url}"
+					src="${frappe.utils.escape_html(frm.doc.file_url)}"
 					onerror="${frm.toggle_display("preview", false)}"
 				/>
 			</div>`);
-		} else if (frappe.utils.is_video_file(full_file_url)) {
+		} else if (frappe.utils.is_video_file(frm.doc.file_url)) {
 			$preview = $(`<div class="img_preview">
 				<video width="480" height="320" controls>
-					<source src="${src_url}">
+					<source src="${frappe.utils.escape_html(frm.doc.file_url)}">
 					${__("Your browser does not support the video element.")}
 				</video>
 			</div>`);
@@ -87,14 +83,14 @@ frappe.ui.form.on("File", {
 						style="background:#323639;"
 						width="100%"
 						height="1190"
-						src="${src_url}" type="application/pdf"
+						src="${frappe.utils.escape_html(frm.doc.file_url)}" type="application/pdf"
 					>
 				</object>
 			</div>`);
 		} else if (file_extension === "mp3") {
 			$preview = $(`<div class="img_preview">
 				<audio width="480" height="60" controls>
-					<source src="${src_url}" type="audio/mpeg">
+					<source src="${frappe.utils.escape_html(frm.doc.file_url)}" type="audio/mpeg">
 					${__("Your browser does not support the audio element.")}
 				</audio >
 			</div>`);
@@ -107,7 +103,7 @@ frappe.ui.form.on("File", {
 	},
 
 	download: function (frm) {
-		let file_url = frm.doc.file_url + "?fid=" + frm.doc.name;
+		let file_url = frm.doc.file_url;
 		if (frm.doc.file_name) {
 			file_url = file_url.replace(/#/g, "%23");
 		}

@@ -9,8 +9,6 @@ from frappe.model.document import Document
 
 
 class OnboardingStep(Document):
-	_DOCTYPE_NAME = "Onboarding Step"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -53,7 +51,7 @@ class OnboardingStep(Document):
 
 
 @frappe.whitelist()
-def get_onboarding_steps(ob_steps: str):
+def get_onboarding_steps(ob_steps):
 	steps = []
 	for s in json.loads(ob_steps):
 		doc = frappe.get_doc("Onboarding Step", s.get("step"))

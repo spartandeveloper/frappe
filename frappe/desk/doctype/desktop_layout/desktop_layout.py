@@ -9,8 +9,6 @@ from frappe.model.document import Document
 
 
 class DesktopLayout(Document):
-	_DOCTYPE_NAME = "Desktop Layout"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -60,18 +58,6 @@ def save_layout(user: str, layout: str, new_icons: str | None = None):
 			desktop_icon.save()
 
 	return {"layout": layout}
-
-
-@frappe.whitelist()
-def get_layout():
-	"""Return the current user's saved desktop layout. Used on desk load to avoid stale cached HTML."""
-	try:
-		doc = frappe.get_doc("Desktop Layout", frappe.session.user)
-		if doc.layout:
-			return json.loads(doc.layout)
-	except frappe.DoesNotExistError:
-		frappe.clear_last_message()
-	return None
 
 
 @frappe.whitelist()

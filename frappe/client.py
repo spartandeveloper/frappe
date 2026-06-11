@@ -2,7 +2,7 @@
 # License: MIT. See LICENSE
 import json
 import os
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import frappe
 import frappe.model
@@ -25,18 +25,18 @@ Requests via FrappeClient are also handled here.
 
 @frappe.whitelist()
 def get_list(
-	doctype: str,
-	fields: str | list[str | dict[str, Any]] | None = None,
-	filters: str | list | dict[str, Any] | None = None,
-	group_by: str | list[str] | None = None,
-	order_by: str | list[str] | None = None,
-	limit_start: int | str | None = None,
-	limit_page_length: int | str = 20,
-	parent: str | None = None,
-	debug: bool | int = False,
-	as_dict: bool | int = True,
-	or_filters: str | list[list] | dict[str, Any] | None = None,
-	expand: str | list[str] | None = None,
+	doctype,
+	fields=None,
+	filters=None,
+	group_by=None,
+	order_by=None,
+	limit_start=None,
+	limit_page_length=20,
+	parent=None,
+	debug: bool = False,
+	as_dict: bool = True,
+	or_filters=None,
+	expand=None,
 ):
 	"""Return a list of records by filters, fields, ordering and limit.
 
@@ -76,12 +76,7 @@ def get_list(
 
 
 @frappe.whitelist()
-def get_count(
-	doctype: str,
-	filters: str | list | dict[str, Any] | None = None,
-	debug: int | bool = False,
-	cache: int | bool = False,
-):
+def get_count(doctype, filters=None, debug=False, cache=False):
 	from frappe.desk.reportview import get_count
 
 	frappe.form_dict.doctype = doctype
@@ -92,12 +87,7 @@ def get_count(
 
 
 @frappe.whitelist()
-def get(
-	doctype: str,
-	name: str | int | None = None,
-	filters: str | list | dict[str, Any] | None = None,
-	parent: str | None = None,
-):
+def get(doctype, name=None, filters=None, parent=None):
 	"""Return a document by name or filters.
 
 	:param doctype: DocType of the document to be returned
@@ -114,18 +104,11 @@ def get(
 	doc.check_permission()
 	doc.apply_fieldlevel_read_permissions()
 
-	return doc.as_dict(no_nulls=True)
+	return doc.as_dict()
 
 
 @frappe.whitelist()
-def get_value(
-	doctype: str,
-	fieldname: str | list[str] | dict[str, Any],
-	filters: str | list | dict[str, Any] | None = None,
-	as_dict: int | bool = True,
-	debug: int | bool = False,
-	parent: str | None = None,
-):
+def get_value(doctype, fieldname, filters=None, as_dict=True, debug=False, parent=None):
 	"""Return a value from a document.
 
 	:param doctype: DocType to be queried
@@ -173,7 +156,7 @@ def get_value(
 
 
 @frappe.whitelist()
-def get_single_value(doctype: str, field: str):
+def get_single_value(doctype, field):
 	if not frappe.has_permission(doctype):
 		frappe.throw(_("No permission for {0}").format(_(doctype)), frappe.PermissionError)
 
@@ -181,7 +164,7 @@ def get_single_value(doctype: str, field: str):
 
 
 @frappe.whitelist(methods=["POST", "PUT"])
-def set_value(doctype: str, name: str | int, fieldname: str | dict[str, Any], value: Any | None = None):
+def set_value(doctype, name, fieldname, value=None):
 	"""Set a value using get_doc, group of values
 
 	:param doctype: DocType of the document
@@ -218,7 +201,7 @@ def set_value(doctype: str, name: str | int, fieldname: str | dict[str, Any], va
 
 
 @frappe.whitelist(methods=["POST", "PUT"])
-def insert(doc: str | dict[str, Any] | None = None):
+def insert(doc=None):
 	"""Insert a document
 
 	:param doc: JSON or dict object to be inserted"""
@@ -229,7 +212,7 @@ def insert(doc: str | dict[str, Any] | None = None):
 
 
 @frappe.whitelist(methods=["POST", "PUT"])
-def insert_many(docs: str | list[dict[str, Any]] | None = None):
+def insert_many(docs=None):
 	"""Insert multiple documents
 
 	:param docs: JSON or list of dict objects to be inserted in one request"""
@@ -243,7 +226,7 @@ def insert_many(docs: str | list[dict[str, Any]] | None = None):
 
 
 @frappe.whitelist(methods=["POST", "PUT"])
-def save(doc: str | dict[str, Any]):
+def save(doc):
 	"""Update (save) an existing document
 
 	:param doc: JSON or dict object with the properties of the document to be updated"""
@@ -257,7 +240,7 @@ def save(doc: str | dict[str, Any]):
 
 
 @frappe.whitelist(methods=["POST", "PUT"])
-def rename_doc(doctype: str, old_name: str | int, new_name: str | int, merge: bool = False):
+def rename_doc(doctype, old_name, new_name, merge=False):
 	"""Rename document
 
 	:param doctype: DocType of the document to be renamed
@@ -268,7 +251,7 @@ def rename_doc(doctype: str, old_name: str | int, new_name: str | int, merge: bo
 
 
 @frappe.whitelist(methods=["POST", "PUT"])
-def submit(doc: str | dict[str, Any]):
+def submit(doc):
 	"""Submit a document
 
 	:param doc: JSON or dict object to be submitted remotely"""
@@ -282,7 +265,7 @@ def submit(doc: str | dict[str, Any]):
 
 
 @frappe.whitelist(methods=["POST", "PUT"])
-def cancel(doctype: str, name: str | int):
+def cancel(doctype, name):
 	"""Cancel a document
 
 	:param doctype: DocType of the document to be cancelled
@@ -294,7 +277,7 @@ def cancel(doctype: str, name: str | int):
 
 
 @frappe.whitelist(methods=["DELETE", "POST"])
-def delete(doctype: str, name: str | int):
+def delete(doctype, name):
 	"""Delete a remote document
 
 	:param doctype: DocType of the document to be deleted
@@ -303,7 +286,7 @@ def delete(doctype: str, name: str | int):
 
 
 @frappe.whitelist(methods=["POST", "PUT"])
-def bulk_update(docs: str):
+def bulk_update(docs):
 	"""Bulk update documents
 
 	:param docs: JSON list of documents to be updated remotely. Each document must have `docname` property"""
@@ -322,7 +305,7 @@ def bulk_update(docs: str):
 
 
 @frappe.whitelist()
-def has_permission(doctype: str, docname: str | int, perm_type: str = "read"):
+def has_permission(doctype: str, docname: str, perm_type: str = "read"):
 	"""Return a JSON with data whether the document has the requested permission.
 
 	:param doctype: DocType of the document to be checked
@@ -333,7 +316,7 @@ def has_permission(doctype: str, docname: str | int, perm_type: str = "read"):
 
 
 @frappe.whitelist()
-def get_doc_permissions(doctype: str, docname: str | int):
+def get_doc_permissions(doctype: str, docname: str):
 	"""Return an evaluated document permissions dict like `{"read":1, "write":1}`.
 
 	:param doctype: DocType of the document to be evaluated
@@ -344,7 +327,7 @@ def get_doc_permissions(doctype: str, docname: str | int):
 
 
 @frappe.whitelist()
-def get_password(doctype: str, name: str | int, fieldname: str):
+def get_password(doctype: str, name: str, fieldname: str):
 	"""Return a password type property. Only applicable for System Managers
 
 	:param doctype: DocType of the document that holds the password
@@ -368,14 +351,14 @@ def get_time_zone():
 
 @frappe.whitelist(methods=["POST", "PUT"])
 def attach_file(
-	filename: str | None = None,
-	filedata: str | None = None,
-	doctype: str | None = None,
-	docname: str | int | None = None,
-	folder: str | None = None,
-	decode_base64: int | bool = False,
-	is_private: int | bool | None = None,
-	docfield: str | None = None,
+	filename=None,
+	filedata=None,
+	doctype=None,
+	docname=None,
+	folder=None,
+	decode_base64=False,
+	is_private=None,
+	docfield=None,
 ):
 	"""Attach a file to Document
 
@@ -413,7 +396,7 @@ def attach_file(
 
 @frappe.whitelist()
 @http_cache(max_age=10 * 60)
-def is_document_amended(doctype: str, docname: str | int):
+def is_document_amended(doctype: str, docname: str):
 	if frappe.permissions.has_permission(doctype):
 		try:
 			return frappe.db.exists(doctype, {"amended_from": docname})
@@ -426,7 +409,7 @@ def is_document_amended(doctype: str, docname: str | int):
 @frappe.whitelist(methods=["GET", "POST"])
 def validate_link_and_fetch(
 	doctype: str,
-	docname: str | int,
+	docname: str,
 	fields_to_fetch: list[str] | str | None = None,
 	# search_widget parameters
 	query: str | None = None,
@@ -465,7 +448,7 @@ def validate_link_and_fetch(
 	)
 
 	if not search_result:
-		return {}  # Either the record does not exist or was excluded by link_filters
+		return {}  # does not exist or filtered out
 
 	values = None
 	is_virtual_dt = bool(meta.get("is_virtual"))

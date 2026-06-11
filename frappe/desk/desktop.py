@@ -45,6 +45,9 @@ class Workspace(DeskViews):
 
 		self.can_read = self.get_cached("user_perm_can_read", self.get_can_read_items)
 
+		self.allowed_pages = DeskViews.get_allowed_pages(cache=True)
+		self.allowed_reports = DeskViews.get_allowed_reports(cache=True)
+
 		if not minimal:
 			if self.doc.content:
 				self.onboarding_list = [
@@ -317,7 +320,7 @@ class Workspace(DeskViews):
 
 @frappe.whitelist()
 @frappe.read_only()
-def get_desktop_page(page: str):
+def get_desktop_page(page):
 	"""Apply permissions, customizations and return the configuration for a page on desk.
 
 	Args:
@@ -400,8 +403,6 @@ def get_workspaces():
 					pages.append(page)
 				elif page.for_user == frappe.session.user:
 					private_pages.append(page)
-				elif not page.public and not page.for_user:
-					pages.append(page)
 				page["label"] = _(page.get("name"))
 
 			if not page["app"] and page["module"]:

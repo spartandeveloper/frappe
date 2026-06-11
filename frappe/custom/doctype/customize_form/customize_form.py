@@ -28,8 +28,6 @@ from frappe.utils import cint
 
 
 class CustomizeForm(Document):
-	_DOCTYPE_NAME = "Customize Form"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -260,8 +258,6 @@ class CustomizeForm(Document):
 			frappe.msgprint(_("{0} updated").format(_(self.doc_type)), alert=True)
 		frappe.clear_cache(doctype=self.doc_type)
 		self.fetch_to_customize()
-
-		frappe.publish_realtime("doctype_update", {"doctype": self.doc_type}, after_commit=True)
 
 		if self.flags.rebuild_doctype_for_global_search:
 			frappe.enqueue(
@@ -719,7 +715,7 @@ def is_standard_or_system_generated_field(df):
 
 
 @frappe.whitelist()
-def get_link_filters_from_doc_without_customisations(doctype: str, fieldname: str):
+def get_link_filters_from_doc_without_customisations(doctype, fieldname):
 	"""Get the filters of a link field from a doc without customisations
 	In backend the customisations are not applied.
 	Customisations are applied in the client side.
@@ -797,7 +793,6 @@ docfield_properties = {
 	"print_hide": "Check",
 	"print_hide_if_no_value": "Check",
 	"report_hide": "Check",
-	"in_import_template": "Check",
 	"allow_on_submit": "Check",
 	"translatable": "Check",
 	"mandatory_depends_on": "Data",
@@ -821,7 +816,6 @@ docfield_properties = {
 	"placeholder": "Data",
 	"button_color": "Select",
 	"mask": "Check",
-	"set_only_once": "Check",
 }
 
 doctype_link_properties = {

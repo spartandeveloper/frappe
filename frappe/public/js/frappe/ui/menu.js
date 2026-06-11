@@ -7,7 +7,6 @@ frappe.ui.menu = class ContextMenu {
 		this.menu_items = opts.menu_items;
 		this.name = frappe.utils.get_random(5);
 		this.open_on_left = opts.open_on_left;
-		this.open_on_top = opts.open_on_top;
 		this.size = opts.size;
 		this.opts = opts;
 		Object.assign(this, opts);
@@ -63,6 +62,10 @@ frappe.ui.menu = class ContextMenu {
 			}
 		});
 
+		// if (!$.contains(document.body, this.template[0])) {
+		// 	$(document.body).append(this.template);
+		// }
+
 		// only append if there are items to show
 		if (this.menu_items_to_show.length > 0) {
 			$(document.body).append(this.template);
@@ -80,7 +83,9 @@ frappe.ui.menu = class ContextMenu {
 	add_menu_item(item) {
 		const me = this;
 		item.nested_menus = [];
-		let item_wrapper;
+		let item_wrapper = $(
+			`<div class="dropdown-menu-item"><div class="dropdown-divider documentation-links"></div></div>`
+		);
 		if (item?.is_divider) {
 			item_wrapper = $(
 				`<div class="dropdown-menu-item"><div class="dropdown-divider documentation-links"></div></div>`
@@ -232,11 +237,7 @@ frappe.ui.menu = class ContextMenu {
 				left = parent_menu_rect.right + this.gap;
 			}
 		} else {
-			if (this.open_on_top) {
-				top = parent_rect.top - this.template.outerHeight() - this.gap;
-			} else {
-				top = parent_rect.bottom + this.gap;
-			}
+			top = parent_rect.bottom + this.gap;
 			left = parent_rect.left;
 			if (this.open_on_left || frappe.utils.is_rtl()) {
 				left = parent_rect.right - this.template.outerWidth();

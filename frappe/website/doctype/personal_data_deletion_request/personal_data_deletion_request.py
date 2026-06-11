@@ -15,8 +15,6 @@ from frappe.utils.verified_command import get_signed_params, verify_request
 
 
 class PersonalDataDeletionRequest(Document):
-	_DOCTYPE_NAME = "Personal Data Deletion Request"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -384,7 +382,7 @@ def remove_unverified_record():
 
 
 @frappe.whitelist(allow_guest=True)
-def confirm_deletion(email: str, name: str, host_name: str):
+def confirm_deletion(email, name, host_name):
 	if not verify_request():
 		return
 

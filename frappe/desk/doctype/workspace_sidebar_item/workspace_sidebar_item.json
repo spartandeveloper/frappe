@@ -17,7 +17,6 @@
   "child",
   "navigate_to_tab",
   "url",
-  "open_in_new_tab",
   "display_section",
   "collapsible_column",
   "collapsible",
@@ -162,13 +161,6 @@
    "fieldname": "filter_area",
    "fieldtype": "HTML",
    "label": "Filter Area"
-  },
-  {
-   "default": "1",
-   "depends_on": "eval:doc.link_type === \"URL\";",
-   "fieldname": "open_in_new_tab",
-   "fieldtype": "Check",
-   "label": "Open in New Tab"
   }
  ],
  "grid_page_length": 50,

@@ -4,7 +4,6 @@
 """assign/unassign to ToDo"""
 
 import json
-from typing import Any
 
 import frappe
 import frappe.share
@@ -41,7 +40,7 @@ def get(args=None):
 
 
 @frappe.whitelist()
-def add(args: dict[str, Any] | None = None):
+def add(args=None):
 	"""add in someone's to do list
 	args = {
 	        "assign_to": [],
@@ -55,7 +54,7 @@ def add(args: dict[str, Any] | None = None):
 	return _add(args, ignore_permissions=False)
 
 
-def _add(args: dict[str, Any] | None = None, *, ignore_permissions: bool | int = False):
+def _add(args=None, *, ignore_permissions=False):
 	if not args:
 		args = frappe.local.form_dict
 
@@ -145,11 +144,9 @@ def _add(args: dict[str, Any] | None = None, *, ignore_permissions: bool | int =
 
 
 @frappe.whitelist()
-def add_multiple() -> None:
-	if not frappe.get_cached_value("User", frappe.session.user, "bulk_actions"):
-		frappe.throw(_("You are not allowed to perform bulk actions"), frappe.PermissionError)
-
-	args = frappe.local.form_dict
+def add_multiple(args=None):
+	if not args:
+		args = frappe.local.form_dict
 
 	docname_list = json.loads(args["name"])
 
@@ -181,19 +178,16 @@ def close_all_assignments(doctype, name, ignore_permissions=False):
 
 
 @frappe.whitelist()
-def remove(doctype: str, name: str | int, assign_to: str):
+def remove(doctype, name, assign_to):
 	return _remove(doctype, name, assign_to, ignore_permissions=False)
 
 
-def _remove(doctype: str, name: str | int, assign_to: str, ignore_permissions: bool | int = False):
+def _remove(doctype, name, assign_to, ignore_permissions=False):
 	return set_status(doctype, name, "", assign_to, status="Cancelled", ignore_permissions=ignore_permissions)
 
 
 @frappe.whitelist()
-def remove_multiple(doctype: str, names: str):
-	if not frappe.get_cached_value("User", frappe.session.user, "bulk_actions"):
-		frappe.throw(_("You are not allowed to perform bulk actions"), frappe.PermissionError)
-
+def remove_multiple(doctype, names):
 	docname_list = json.loads(names)
 
 	for name in docname_list:
@@ -207,7 +201,7 @@ def remove_multiple(doctype: str, names: str):
 
 
 @frappe.whitelist()
-def close(doctype: str, name: str, assign_to: str):
+def close(doctype, name, assign_to):
 	if assign_to != frappe.session.user:
 		frappe.throw(_("Only the assignee can complete this to-do."))
 

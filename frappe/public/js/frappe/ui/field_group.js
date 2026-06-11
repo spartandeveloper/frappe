@@ -118,7 +118,7 @@ frappe.ui.FieldGroup = class FieldGroup extends frappe.ui.form.Layout {
 				if (e.which == 13) {
 					if (me.has_primary_action) {
 						e.preventDefault();
-						frappe.app.trigger_primary_action();
+						me.get_primary_btn().trigger("click");
 					}
 				}
 			});

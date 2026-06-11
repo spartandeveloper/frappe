@@ -386,18 +386,17 @@ frappe.ui.GroupBy = class {
 
 		const fields = this.report_view.meta.fields
 			.concat(standard_fields)
-			.filter(
-				(f) =>
-					[
-						"Select",
-						"Link",
-						"Data",
-						"Int",
-						"Check",
-						"Dynamic Link",
-						"Autocomplete",
-						"Date",
-					].includes(f.fieldtype) && !f.is_virtual
+			.filter((f) =>
+				[
+					"Select",
+					"Link",
+					"Data",
+					"Int",
+					"Check",
+					"Dynamic Link",
+					"Autocomplete",
+					"Date",
+				].includes(f.fieldtype)
 			);
 		this.group_by_fields[this.doctype] = fields.sort((a, b) =>
 			__(cstr(a.label)).localeCompare(cstr(__(b.label)))
@@ -405,9 +404,7 @@ frappe.ui.GroupBy = class {
 		this.all_fields[this.doctype] = this.report_view.meta.fields;
 
 		const standard_fields_filter = (df) =>
-			!frappe.model.no_value_type.includes(df.fieldtype) &&
-			!df.report_hide &&
-			!df.is_virtual;
+			!frappe.model.no_value_type.includes(df.fieldtype) && !df.report_hide;
 
 		const table_fields = frappe.meta.get_table_fields(this.doctype).filter((df) => !df.hidden);
 

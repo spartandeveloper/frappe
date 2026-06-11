@@ -13,7 +13,7 @@ from frappe.utils.telemetry import capture_doc
 
 
 @frappe.whitelist(methods=["POST", "PUT"])
-def savedocs(doc: str, action: str):
+def savedocs(doc, action):
 	"""save / submit / update doclist"""
 	doc = frappe.get_doc(json.loads(doc))
 	capture_doc(doc, action)
@@ -52,23 +52,13 @@ def savedocs(doc: str, action: str):
 
 
 @frappe.whitelist(methods=["POST", "PUT"])
-def cancel(
-	doctype: str | None = None,
-	name: str | int | None = None,
-	workflow_state_fieldname: str | None = None,
-	workflow_state: str | None = None,
-):
+def cancel(doctype=None, name=None, workflow_state_fieldname=None, workflow_state=None):
 	"""cancel a doclist"""
 	doc = frappe.get_doc(doctype, name)
 	capture_doc(doc, "Cancel")
 
 	if workflow_state_fieldname and workflow_state:
 		doc.set(workflow_state_fieldname, workflow_state)
-
-	if doc.meta.queue_in_background and not is_scheduler_inactive():
-		queue_submission(doc, "Cancel")
-		return
-
 	doc.cancel()
 	send_updated_docs(doc)
 	frappe.msgprint(frappe._("Cancelled"), indicator="red", alert=True)
@@ -109,7 +99,3 @@ def set_local_name(doc):
 
 	if doc.get("__newname"):
 		doc.name = doc.get("__newname")
-
-
-# Separate endpoint name for better logging
-submit = savedocs

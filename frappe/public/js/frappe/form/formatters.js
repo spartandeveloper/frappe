@@ -95,16 +95,11 @@ frappe.form.formatters = {
 			return "";
 		}
 
-		const valuePrecision = value?.toString().split(".")[1]?.length || 0;
-
 		const precision =
 			docfield.precision ||
 			cint(frappe.boot.sysdefaults && frappe.boot.sysdefaults.float_precision) ||
 			2;
-		return frappe.form.formatters._right(
-			format_number(value, null, Math.min(precision, valuePrecision)) + "%",
-			options
-		);
+		return frappe.form.formatters._right(format_number(value, null, precision) + "%", options);
 	},
 	Rating: function (value, docfield) {
 		let rating_html = "";
@@ -169,7 +164,6 @@ frappe.form.formatters = {
 		return `<input type="checkbox" disabled
 			class="disabled-${value ? "selected" : "deselected"}">`;
 	},
-
 	Link: function (value, docfield, options, doc) {
 		var doctype = docfield._options || docfield.options;
 		var original_value = value;
@@ -184,7 +178,7 @@ frappe.form.formatters = {
 		}
 
 		if (options && (options.for_print || options.only_value)) {
-			return get_link_display_value(doctype, link_title, value);
+			return link_title || value;
 		}
 
 		if (frappe.form.link_formatters[doctype]) {
@@ -217,10 +211,10 @@ frappe.form.formatters = {
 				a.innerText = __((options && options.label) || link_title || value);
 				return a.outerHTML;
 			} else {
-				return get_link_display_value(doctype, link_title, value);
+				return link_title || value;
 			}
 		} else {
-			return get_link_display_value(doctype, link_title, value);
+			return link_title || value;
 		}
 	},
 	Date: function (value) {
@@ -302,16 +296,14 @@ frappe.form.formatters = {
 	Tag: function (value) {
 		var html = "";
 		$.each((value || "").split(","), function (i, v) {
-			if (v) {
-				let ev = frappe.utils.escape_html(v);
+			if (v)
 				html += `
 				<span
 					class="data-pill btn-xs align-center ellipsis"
 					style="background-color: var(--control-bg); box-shadow: none; margin-right: 4px;"
-					data-field="_user_tags" data-label="${ev}">
-					${ev}
+					data-field="_user_tags" data-label="${v}'">
+					${v}
 				</span>`;
-			}
 		});
 		return html;
 	},
@@ -321,10 +313,13 @@ frappe.form.formatters = {
 	Assign: function (value) {
 		var html = "";
 		$.each(JSON.parse(value || "[]"), function (i, v) {
-			if (v) {
-				let ev = frappe.utils.escape_html(v);
-				html += `<span class="label label-warning" style="margin-right: 7px;" data-field="_assign">${ev}</span>`;
-			}
+			if (v)
+				html +=
+					'<span class="label label-warning" \
+				style="margin-right: 7px;"\
+				data-field="_assign">' +
+					v +
+					"</span>";
 		});
 		return html;
 	},
@@ -417,13 +412,6 @@ frappe.form.formatters = {
 	AttachImage: format_attachment_url,
 };
 
-function get_link_display_value(doctype, link_title, value) {
-	let translated_doctypes = frappe.boot?.translated_doctypes || [];
-	if (translated_doctypes.includes(doctype)) {
-		return __(link_title || value);
-	}
-	return link_title || value;
-}
 function format_attachment_url(url) {
 	let escaped = frappe.utils.escape_html(url);
 	return url ? `<a href="${escaped}" target="_blank">${escaped}</a>` : "";

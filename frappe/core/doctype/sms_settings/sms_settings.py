@@ -8,8 +8,6 @@ from frappe.utils import nowdate
 
 
 class SMSSettings(Document):
-	_DOCTYPE_NAME = "SMS Settings"
-
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -48,7 +46,7 @@ def validate_receiver_nos(receiver_list):
 
 
 @frappe.whitelist()
-def get_contact_number(contact_name: str, ref_doctype: str, ref_name: str):
+def get_contact_number(contact_name, ref_doctype, ref_name):
 	"Return mobile number of the given contact."
 	number = frappe.db.sql(
 		"""select mobile_no, phone from tabContact
@@ -64,7 +62,7 @@ def get_contact_number(contact_name: str, ref_doctype: str, ref_name: str):
 
 
 @frappe.whitelist()
-def send_sms(receiver_list: str | list[str], msg: str, sender_name: str = "", success_msg: bool = True):
+def send_sms(receiver_list, msg, sender_name="", success_msg=True):
 	send_sms_hook_methods = frappe.get_hooks("send_sms")
 	if send_sms_hook_methods:
 		return frappe.get_attr(send_sms_hook_methods[-1])(receiver_list, msg, sender_name, success_msg)
